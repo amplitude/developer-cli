@@ -1,5 +1,78 @@
 # Changelog
 
+## [0.8.0](https://github.com/amplitude/developer-cli/compare/developer-cli-v0.7.0...developer-cli-v0.8.0) (2026-11-20)
+
+
+### Features
+
+* **ai-context:** add amp ai-context get and set for organization and project AI context ([2907d13](https://github.com/amplitude/developer-cli/commit/2907d13bdef4d03eb6df06d40c906ddf0321be84))
+* **guides,surveys:** add --include-translations to reads and accept translations on update ([2907d13](https://github.com/amplitude/developer-cli/commit/2907d13bdef4d03eb6df06d40c906ddf0321be84))
+* **mcp-analytics:** add amp mcp-analytics calls list to list the tool calls in an MCP episode ([2907d13](https://github.com/amplitude/developer-cli/commit/2907d13bdef4d03eb6df06d40c906ddf0321be84))
+* **tracking-plan:** add amp tracking-plan export and import for tracking-plan CSV files ([2907d13](https://github.com/amplitude/developer-cli/commit/2907d13bdef4d03eb6df06d40c906ddf0321be84))
+* **tracking-plan:** filter tracking-plan export by event name with --event and --events-file ([2907d13](https://github.com/amplitude/developer-cli/commit/2907d13bdef4d03eb6df06d40c906ddf0321be84))
+
+
+### Bug Fixes
+
+* **cli:** refuse --dry-run on commands that cannot honor it instead of running the real request ([2907d13](https://github.com/amplitude/developer-cli/commit/2907d13bdef4d03eb6df06d40c906ddf0321be84))
+
+## [0.7.0](https://github.com/amplitude/developer-cli/compare/developer-cli-v0.6.0...developer-cli-v0.7.0) (2026-11-04)
+
+
+### Features
+
+* **auth:** support browser authorization during signup ([9b0ee96](https://github.com/amplitude/developer-cli/commit/9b0ee9607a8243e8df307566ad038c4d9c27df8c))
+* **events:** add scheduled event action commands ([9b0ee96](https://github.com/amplitude/developer-cli/commit/9b0ee9607a8243e8df307566ad038c4d9c27df8c))
+* **guides,surveys:** support block-builder step content ([9b0ee96](https://github.com/amplitude/developer-cli/commit/9b0ee9607a8243e8df307566ad038c4d9c27df8c))
+* **projects:** add project API key lookup with raw output ([9b0ee96](https://github.com/amplitude/developer-cli/commit/9b0ee9607a8243e8df307566ad038c4d9c27df8c))
+* **themes:** add theme list, get, create, and update commands ([9b0ee96](https://github.com/amplitude/developer-cli/commit/9b0ee9607a8243e8df307566ad038c4d9c27df8c))
+
+
+### Bug Fixes
+
+* **auth:** preserve login errors and improve signup recovery guidance ([9b0ee96](https://github.com/amplitude/developer-cli/commit/9b0ee9607a8243e8df307566ad038c4d9c27df8c))
+* **errors:** preserve API error codes, retryability, and existing server-error exit codes ([9b0ee96](https://github.com/amplitude/developer-cli/commit/9b0ee9607a8243e8df307566ad038c4d9c27df8c))
+* **output:** render control characters safely in terminal output ([9b0ee96](https://github.com/amplitude/developer-cli/commit/9b0ee9607a8243e8df307566ad038c4d9c27df8c))
+* **pagination:** accept --next-cursor as an alias of --cursor ([9b0ee96](https://github.com/amplitude/developer-cli/commit/9b0ee9607a8243e8df307566ad038c4d9c27df8c))
+
+## [0.6.0](https://github.com/amplitude/developer-cli/compare/developer-cli-v0.5.0...developer-cli-v0.6.0) (2026-10-28)
+
+
+### Features
+
+* **agent-analytics:** add dataset, evaluator, and eval-run write commands (`datasets create|update|add-sessions|remove-sessions`, `evaluators create|update`, `eval-runs list|get|trigger`) ([00ea771](https://github.com/amplitude/developer-cli/commit/00ea771c55b3bf60f28b6b1e86729479e0fe0373))
+* **guides:** add `amp guides list`, `get`, `create`, `update`, and `archive` ([00ea771](https://github.com/amplitude/developer-cli/commit/00ea771c55b3bf60f28b6b1e86729479e0fe0373))
+* **surveys:** add `amp surveys list`, `get`, `create`, `update`, and `archive` ([00ea771](https://github.com/amplitude/developer-cli/commit/00ea771c55b3bf60f28b6b1e86729479e0fe0373))
+
+
+### Bug Fixes
+
+* **auth:** let the server decide whether `amp auth signup` needs Terms of Service acceptance, and report missing signup fields together ([00ea771](https://github.com/amplitude/developer-cli/commit/00ea771c55b3bf60f28b6b1e86729479e0fe0373))
+* **guides,surveys:** parse `--trigger-config`, `--lifecycle`, and `--snooze-duration` on `update` as JSON objects instead of sending them as strings ([b03debe](https://github.com/amplitude/developer-cli/commit/b03debeb6e6d743e94268ca33a9adb12b0720284))
+
+## [0.5.0](https://github.com/amplitude/developer-cli/compare/developer-cli-v0.4.0...developer-cli-v0.5.0) (2026-10-16)
+
+
+### Features
+
+* **mcp-analytics:** add `amp mcp-analytics servers list`, `taxonomy get`, `topics get`, `episodes list`, and `episodes get` for the MCP taxonomy drill ([d2df2a6](https://github.com/amplitude/developer-cli/commit/d2df2a6f5f91f006514d9ec388ad8d055c51fb03))
+* **metrics:** add `amp metrics list` and `amp metrics get` ([d2df2a6](https://github.com/amplitude/developer-cli/commit/d2df2a6f5f91f006514d9ec388ad8d055c51fb03))
+* **auth:** add `amp auth signup` for non-interactive account signup ([d2df2a6](https://github.com/amplitude/developer-cli/commit/d2df2a6f5f91f006514d9ec388ad8d055c51fb03))
+
+## [0.4.0](https://github.com/amplitude/developer-cli/compare/developer-cli-v0.3.1...developer-cli-v0.4.0) (2026-10-02)
+
+
+### Features
+
+* **heatmaps:** add `amp heatmaps click-map` and `amp heatmaps scroll-map` for click and scroll-depth data on a page URL ([16307f2](https://github.com/amplitude/developer-cli/commit/16307f2bee010c38ce2c239d6b90b024829f46c2))
+* **zoning:** add `amp zoning zone-metrics` for per-zone engagement metrics on a page URL ([16307f2](https://github.com/amplitude/developer-cli/commit/16307f2bee010c38ce2c239d6b90b024829f46c2))
+* **skills:** `amp skills get --save` writes a skill document to a local directory ([16307f2](https://github.com/amplitude/developer-cli/commit/16307f2bee010c38ce2c239d6b90b024829f46c2))
+
+
+### Bug Fixes
+
+* **help:** `--help --json` now expands multi-level command prefixes, and `amp help auth --json` lists `logout` again ([16307f2](https://github.com/amplitude/developer-cli/commit/16307f2bee010c38ce2c239d6b90b024829f46c2))
+
 ## [0.3.1](https://github.com/amplitude/developer-cli/compare/developer-cli-v0.3.0...developer-cli-v0.3.1) (2026-09-22)
 
 

@@ -232,7 +232,7 @@ describe('runOperation', () => {
       'event-type': 'Checkout Completed',
     });
 
-    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(logSpy).toHaveBeenCalledWith(JSON.stringify(envelope));
   });
 
@@ -243,6 +243,18 @@ describe('runOperation', () => {
 
     const [, init] = fetchMock.mock.calls[0];
     expect(new Headers(init?.headers).get('amp-device-id')).toBe('device-123');
+  });
+
+  it('identifies itself and the AMP_CLIENT tag in the User-Agent', async () => {
+    vi.stubEnv('AMP_CLIENT', 'mcp');
+    fetchMock.mockResolvedValue(jsonResponse(200, { data: [] }));
+
+    await runOperation(operation(['projects', 'list']), { token: 'amp_test' });
+
+    const [, init] = fetchMock.mock.calls[0];
+    expect(new Headers(init?.headers).get('user-agent')).toMatch(
+      /^amp-cli\/\S+ \(mcp\)$/,
+    );
   });
 
   it('checks ingestion by API key without resolving or sending OAuth credentials', async () => {
@@ -269,7 +281,7 @@ describe('runOperation', () => {
     });
 
     expect(resolveAuthSpy).not.toHaveBeenCalled();
-    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe(
       'https://developer-api.example.com/v1/events/check-recent-ingestion',
@@ -474,7 +486,7 @@ describe('runOperation', () => {
       'timeout-seconds': '6',
     });
 
-    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(logSpy).toHaveBeenCalledWith(JSON.stringify(notObserved));
   });
 
@@ -488,7 +500,7 @@ describe('runOperation', () => {
       'timeout-seconds': '120',
     });
 
-    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(logSpy).toHaveBeenCalledWith(JSON.stringify(inconclusive));
   });
 
@@ -517,7 +529,7 @@ describe('runOperation', () => {
       '{"polling_timeout_seconds":5}',
       '{"polling_timeout_seconds":5}',
     ]);
-    expect(logSpy).toHaveBeenCalledOnce();
+    expect(logSpy).toHaveBeenCalledTimes(1);
     expect(logSpy).toHaveBeenCalledWith(JSON.stringify(observed));
   });
 
@@ -557,7 +569,7 @@ describe('runOperation', () => {
     await vi.advanceTimersByTimeAsync(1_000);
     await result;
 
-    expect(refreshSpy).toHaveBeenCalledOnce();
+    expect(refreshSpy).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe(
       'Bearer fresh',
@@ -597,7 +609,7 @@ describe('runOperation', () => {
     await vi.advanceTimersByTimeAsync(1_000);
     await result;
 
-    expect(refreshSpy).toHaveBeenCalledOnce();
+    expect(refreshSpy).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(fetchMock.mock.calls[2][1].headers.Authorization).toBe(
       'Bearer fresh',
@@ -641,7 +653,7 @@ describe('runOperation', () => {
       'timeout-seconds': '5',
     });
 
-    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0]?.[1]?.signal).toBeUndefined();
   });
 
@@ -691,8 +703,8 @@ describe('runOperation', () => {
     await vi.advanceTimersByTimeAsync(1_000);
     await result;
 
-    expect(resolveAuthSpy).toHaveBeenCalledOnce();
-    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(resolveAuthSpy).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('does not retry when the server delay reaches the timeout deadline', async () => {
@@ -705,7 +717,7 @@ describe('runOperation', () => {
       'timeout-seconds': '5',
     });
 
-    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(logSpy).toHaveBeenCalledWith(JSON.stringify(notObserved));
   });
 
@@ -751,7 +763,7 @@ describe('runOperation', () => {
     }).catch((caught: unknown) => caught);
 
     expect(error).toBeInstanceOf(CliError);
-    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('keeps ingestion check API failures in the structured error path', async () => {
@@ -794,7 +806,7 @@ describe('runOperation', () => {
       json: true,
     });
 
-    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     // No indentation: stdout is not a TTY in this suite, so output is compact.
     expect(logSpy).toHaveBeenCalledWith('{"data":{"id":"evt_1"}}');
   });
@@ -1113,7 +1125,7 @@ describe('runOperation', () => {
       yes: true,
     });
 
-    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'DELETE' });
     expect(logSpy).toHaveBeenCalledWith('null');
   });
@@ -1178,19 +1190,24 @@ describe('runOperation', () => {
     expect(logSpy).toHaveBeenCalledWith('Archived.');
   });
 
-  it('passes --dry-run through to the server when supported', async () => {
-    fetchMock.mockResolvedValue(jsonResponse(200, { data: { dry_run: true } }));
+  it.each(['dry-run', 'dry_run'])(
+    'passes --%s through to the server when supported',
+    async (flag) => {
+      fetchMock.mockResolvedValue(
+        jsonResponse(200, { data: { dry_run: true } }),
+      );
 
-    await runOperation(operation(['events', 'delete']), {
-      token: 'amp_test',
-      project: '187520',
-      event: 'signup',
-      'dry-run': true,
-    });
+      await runOperation(operation(['events', 'delete']), {
+        token: 'amp_test',
+        project: '187520',
+        event: 'signup',
+        [flag]: true,
+      });
 
-    expect(fetchMock).toHaveBeenCalledOnce();
-    expect(String(fetchMock.mock.calls[0][0])).toContain('dry_run=true');
-  });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(String(fetchMock.mock.calls[0][0])).toContain('dry_run=true');
+    },
+  );
 
   it('refuses an unsupported --dry-run instead of silently deleting', async () => {
     await expect(
@@ -1201,6 +1218,58 @@ describe('runOperation', () => {
       }),
     ).rejects.toThrow('does not support --dry-run');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [['events', 'create'], { project: '187520', 'event-type': 'Signup' }],
+    [['flags', 'update'], { project: '187520', flag: 'f_1', name: 'n' }],
+    [['projects', 'list'], {}],
+  ])(
+    'refuses --dry-run on %j, which cannot honor it, instead of sending the request',
+    async (command, commandFlags) => {
+      await expect(
+        runOperation(operation(command), {
+          token: 'amp_test',
+          ...commandFlags,
+          'dry-run': true,
+        }),
+      ).rejects.toThrow(
+        `\`amp ${command.join(' ')}\` does not support --dry-run. Drop --dry-run to run it for real.`,
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it('refuses --dry-run on ai-context set instead of replacing the stored context', async () => {
+    const flags = {
+      token: 'amp_test',
+      context: 'new',
+      'dry-run': true,
+    };
+    const found = findOperation(['ai-context', 'set'], flags);
+    if (!found) {
+      throw new Error('Missing CLI operation ai-context set.');
+    }
+
+    await expect(runOperation(found, flags)).rejects.toThrow(
+      'does not support --dry-run',
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('sends dry_run=true for a write that declares it', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { data: { ok: true } }));
+
+    await runOperation(operation(['destinations', 'create']), {
+      token: 'amp_test',
+      project: '187520',
+      partner: 'p',
+      'display-name': 'd',
+      'dry-run': true,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0][0])).toContain('dry_run=true');
   });
 
   it('refuses --dry-run --yes on unsupported DELETE instead of silently deleting', async () => {

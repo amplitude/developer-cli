@@ -42,8 +42,8 @@ npx @amplitude/developer-cli help
 ## Authentication
 
 Run `amp auth login` to authenticate via the OAuth device flow. Omit
-`--profile` and the CLI targets `default` — the implicit profile used when you
-don't name one. Picking a region stays explicit:
+`--profile` and the CLI targets the active profile, or `default` when none is
+active. Picking a region stays explicit:
 
 ```bash
 amp auth login --region us                       # device flow → "default" profile
@@ -64,6 +64,49 @@ amp logout --all                                   # remove every profile
 
 A bare `amp auth login` re-authenticates the active profile in place. Profiles
 are saved to `~/.amplitude/amp/credentials.json` (0600).
+
+### Signup
+
+Create an account with explicit inputs. By utilizing this command you agree to
+the [Terms of Service](https://amplitude.com/terms) and acknowledge the
+[Privacy Policy](https://amplitude.com/privacy) applies.
+
+```bash
+amp auth signup \
+  --email alex@example.com \
+  --full-name "Alex Morgan" \
+  --region us \
+  --accept-tos
+```
+
+`--non-interactive` skips browser interaction and waiting for authorization.
+`--json` controls output format; piped output is compact JSON.
+
+`--accept-tos` passes the Terms of Service and Privacy Policy URLs alongside
+the signup request.
+
+| Status              | Meaning                                                                                  | Exit |
+| ------------------- | ---------------------------------------------------------------------------------------- | ---- |
+| `authorized`        | Credentials saved; profile active. Tokens stay local.                                    | `0`  |
+| `requires_auth`     | Browser authorization required. Challenge saved; use the returned polling command.       | `0`  |
+| `needs_information` | Unfamiliar requirements returned with their complete schema and supported flag mappings. | `2`  |
+
+Inspect `status` before issuing authenticated commands: exit `0` can mean
+authorization is still required. The continuation includes a readable command
+and an argument array:
+
+```bash
+amp auth login poll --profile default --json
+```
+
+See `amp auth login poll --help` for polling options.
+
+Profiles follow login's rules: select `--profile`, otherwise the active profile,
+otherwise `default`. Signup requires an explicit `--region`. Successful signup at the same
+endpoint updates its identity. Changing its endpoint requires `--force`.
+Existing credentials and activation
+remain until authentication succeeds and the replacement is saved, including
+when signup returns a pending challenge.
 
 Prefer a Personal Access Token? `amp auth pat --with-token --region <us|eu>` reads a
 PAT from stdin (or a masked prompt at a terminal) and saves it as a profile —
@@ -88,15 +131,72 @@ active access token to stdout (`TOKEN=$(amp auth token)`).
 ```bash
 amp context
 amp projects list
+amp projects api-keys get --project <project_id>
 amp events list --project <project_id> --limit 5
 amp events create --project <project_id> --event-type my_event --display-name "My Event"
 amp flags list --project <project_id> --limit 5
 amp flags create --project <project_id> --key my-flag --name "My Flag"
 amp flags get --project <project_id> --flag <flag_id>
 amp flags archive --project <project_id> --flag <flag_id> --dry-run
+amp guides list --project <project_id> --limit 10
+amp surveys get --project <project_id> --survey <survey_id> --include-unpublished-changes
 amp heatmaps click-map --project <project_id> --page-url https://example.com/pricing
 amp zoning zone-metrics --project <project_id> --page-url https://example.com/pricing --metric click_rate_pageview
 ```
+
+## Guide and survey translations
+
+Read the draft with its translations first. Each variant's
+`translation_status.sources` lists the keys to translate with their
+default-locale text, and `missing` and `outdated` list what is left per locale:
+
+```bash
+amp guides get --project <project_id> --guide <guide_id> \
+  --include-unpublished-changes --include-translations --json
+```
+
+Then send only the translations. Copy keys from `sources`; `null` clears a key
+or a whole locale, and keys you leave out are kept:
+
+```bash
+amp guides update --project <project_id> --guide <guide_id> \
+  --latest-version <latest_version> \
+  --variants '[{"id": "<variant_id>", "translations": {
+    "fr": {"steps[<step_id>].title": "Bienvenue"},
+    "de": null
+  }}]'
+```
+
+Translations can't be sent on create, and only existing steps and blocks can be
+translated: create or edit the content first, then translate it.
+
+## Project ingestion API key
+
+Explore the project API-key commands with `amp projects api-keys --help`, or add
+`--json` for structured help.
+
+Retrieve a project's primary ingestion API key using your authenticated profile
+or supplied token:
+
+```bash
+amp projects api-keys get
+amp projects api-keys get --project 12345
+amp projects api-keys get --project 12345 --json
+AMPLITUDE_API_KEY="$(amp projects api-keys get --project 12345 --raw)"
+```
+
+At a terminal, the command shows the project name, ID, and full key. Piped output
+is compact API JSON with the key at `data.api_key`; `--json` forces JSON in any
+environment. `--raw` prints only the key followed by a newline and cannot be
+combined with `--json`.
+
+Supply a positive integer project ID. `--project-id` and `--project_id` are also
+accepted. You can omit the selector when the organization has exactly one
+non-deleted project; otherwise use `amp projects list` to find its ID.
+
+Retrieval requires `projects:read` and permission to view the project's API key.
+The command retrieves the designated project key without creating, rotating, or
+saving it. Failures leave stdout empty and report the error on stderr.
 
 ## Smoke test
 

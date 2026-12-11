@@ -163,14 +163,14 @@ describe('resolveSkillsListBaseUrl', () => {
     (region) => {
       expect(() =>
         resolveSkillsListBaseUrl({ region }, { path: tempStorePath() }),
-      ).toThrowError(`Unknown --region "${region}". Known: us, eu.`);
+      ).toThrow(`Unknown --region "${region}". Known: us, eu.`);
     },
   );
 
   it('keeps the existing unknown-environment usage error', () => {
     expect(() =>
       resolveSkillsListBaseUrl({ env: 'unknown' }, { path: tempStorePath() }),
-    ).toThrowError(/Unknown --env/);
+    ).toThrow(/Unknown --env/);
   });
 });
 
@@ -258,7 +258,7 @@ describe('resolveSkillsGetBaseUrl', () => {
         { region: 'apac' },
         { path: saveDefaultProfile('https://active.example.test') },
       ),
-    ).toThrowError('Unknown --region "apac". Known: us, eu.');
+    ).toThrow('Unknown --region "apac". Known: us, eu.');
   });
 
   it('lets --env local override the default profile', () => {
@@ -276,7 +276,7 @@ describe('resolveSkillsGetBaseUrl', () => {
         { env: 'local', region: 'us' },
         { path: tempStorePath() },
       ),
-    ).toThrowError('Pass either --region or --env, not both.');
+    ).toThrow('Pass either --region or --env, not both.');
   });
 });
 
@@ -284,6 +284,24 @@ describe('fetchSkillIndex', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
+
+  it.each(['', ' ', 'x\r\ny', 'x\u0000y', '用户', 'x'.repeat(1025)])(
+    'omits an invalid loginId without failing the index request: %j',
+    async (loginId) => {
+      const fetchMock = vi.fn<typeof fetch>(
+        async () => new Response(JSON.stringify({ data: [] })),
+      );
+      vi.stubGlobal('fetch', fetchMock);
+
+      await expect(
+        fetchSkillIndex('https://example.test', loginId),
+      ).resolves.toEqual([]);
+
+      const headers = new Headers(fetchMock.mock.calls[0][1]?.headers);
+      expect(headers.has('amp-login-id')).toBe(false);
+      expect(headers.get('amp-device-id')).toBe('device-123');
+    },
+  );
 
   it('classifies a malformed 200 body as upstream_error rather than throwing a raw parse error', async () => {
     vi.stubGlobal(

@@ -13,6 +13,7 @@ export interface CliParameter {
   aliases: string[];
   type: string;
   allowEmptyValue?: boolean;
+  description?: string;
 }
 
 export interface CliBodyProperty {
@@ -21,7 +22,12 @@ export interface CliBodyProperty {
   aliases: string[];
   type: string;
   nullable: boolean;
+  allowEmptyValue?: boolean;
   enum?: string[];
+  description?: string;
+  items?: Record<string, unknown>;
+  schema?: Record<string, unknown>;
+  example?: unknown;
 }
 
 export interface CliOperation {
@@ -32,6 +38,7 @@ export interface CliOperation {
   path: string;
   requiredScopes: string[];
   summary?: string;
+  description?: string;
   successStatus?: number;
   parameters: CliParameter[];
   body: CliBodyProperty[];
@@ -45,14 +52,18 @@ export const CLI_OPERATIONS = [
     path: '/v1/projects/{project_id}/agent-analytics/insights',
     requiredScopes: ['analytics:read'],
     summary: 'List saved Agent Analytics insights',
+    description:
+      "Returns saved cost, efficiency, and quality findings, ranked by magnitude\ntimes confidence. These are periodically evaluated findings, not live\nqueries. Healthy and closed findings can remain visible. Thumbs-downed\nfindings are excluded. Use each finding's project_id for individual reads.\n",
     successStatus: 200,
     parameters: [
       {
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'limit',
@@ -60,21 +71,26 @@ export const CLI_OPERATIONS = [
         required: false,
         aliases: ['limit'],
         type: 'integer',
+        description: 'Number of items to return. Defaults to 50, max 200.',
       },
       {
         name: 'cursor',
         in: 'query',
         required: false,
-        aliases: ['cursor'],
+        aliases: ['cursor', 'next-cursor', 'next_cursor'],
         type: 'string',
+        description:
+          'Opaque cursor from `pagination.next_cursor` on the previous response.\nNumeric offsets are capped by the underlying search index (10,000 results\nper query). Well-formed pagination stops before that window; requests whose\ncursor would exceed it return 400 `pagination_not_supported`.\n',
       },
       {
         name: 'agent_name',
         in: 'query',
         required: false,
         allowEmptyValue: true,
-        aliases: ['agent-name'],
+        aliases: ['agent-name', 'agent_name'],
         type: 'string',
+        description:
+          'Exact agent name. Omit for all scopes; an empty string selects project-level findings only.',
       },
     ],
     body: [],
@@ -86,21 +102,865 @@ export const CLI_OPERATIONS = [
     path: '/v1/projects/{project_id}/agent-analytics/insights/{insight_id}',
     requiredScopes: ['analytics:read'],
     summary: 'Get a saved Agent Analytics insight',
+    description:
+      'Returns one finding by its stable UUID and own project_id. Missing, cross-project, and thumbs-downed findings return 404.',
     successStatus: 200,
     parameters: [
       {
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'insight_id',
         in: 'path',
         required: true,
-        aliases: ['insight-id'],
+        aliases: ['insight-id', 'insight_id'],
         type: 'string',
+        description:
+          'Stable insight UUID returned by the list operation, not a finding key such as tool-failures.',
+      },
+    ],
+    body: [],
+  },
+  {
+    command: ['agent-analytics', 'datasets', 'create'],
+    method: 'POST',
+    operationId: 'createAgentAnalyticsDataset',
+    path: '/v1/projects/{project_id}/agent-analytics/datasets',
+    requiredScopes: ['analytics:write'],
+    summary: 'Create an Agent Analytics dataset',
+    description:
+      'Creates an empty dataset. Add sessions with the dataset sessions endpoint.\n`name` is not an identity key, so repeating a create makes another dataset,\neven with the same `Idempotency-Key`.\n\nListing and reading datasets is served by the Agent Analytics MCP read\nsurface, not by this API.\n',
+    successStatus: 201,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'Idempotency-Key',
+        in: 'header',
+        required: true,
+        aliases: ['idempotency-key'],
+        type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
+      },
+    ],
+    body: [
+      {
+        name: 'name',
+        required: true,
+        aliases: ['name'],
+        type: 'string',
+        nullable: false,
+      },
+      {
+        name: 'description',
+        required: false,
+        aliases: ['description'],
+        type: 'string',
+        nullable: true,
+      },
+      {
+        name: 'agent_name',
+        required: false,
+        aliases: ['agent-name', 'agent_name'],
+        type: 'string',
+        nullable: true,
+        description:
+          'Scope the dataset to one agent. Omit for a project-level dataset.',
+      },
+    ],
+  },
+  {
+    command: ['agent-analytics', 'datasets', 'update'],
+    method: 'PATCH',
+    operationId: 'updateAgentAnalyticsDataset',
+    path: '/v1/projects/{project_id}/agent-analytics/datasets/{dataset_id}',
+    requiredScopes: ['analytics:write'],
+    summary: 'Update an Agent Analytics dataset',
+    description:
+      'Updates dataset metadata. Absent fields are unchanged; an explicit `null`\nclears `description`. `id`, `agent_name`, and `source_type` are immutable —\ncreate a new dataset to change the agent scope.\n',
+    successStatus: 200,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'dataset_id',
+        in: 'path',
+        required: true,
+        aliases: ['dataset-id', 'dataset_id'],
+        type: 'string',
+        description:
+          'Stable dataset identifier, returned by create or by the Agent Analytics read surface.',
+      },
+      {
+        name: 'Idempotency-Key',
+        in: 'header',
+        required: true,
+        aliases: ['idempotency-key'],
+        type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
+      },
+    ],
+    body: [
+      {
+        name: 'name',
+        required: false,
+        aliases: ['name'],
+        type: 'string',
+        nullable: false,
+      },
+      {
+        name: 'description',
+        required: false,
+        aliases: ['description'],
+        type: 'string',
+        nullable: true,
+      },
+    ],
+  },
+  {
+    command: ['agent-analytics', 'datasets', 'remove-sessions'],
+    method: 'DELETE',
+    operationId: 'removeAgentAnalyticsDatasetSessions',
+    path: '/v1/projects/{project_id}/agent-analytics/datasets/{dataset_id}/sessions',
+    requiredScopes: ['analytics:write'],
+    summary: 'Remove sessions from an Agent Analytics dataset',
+    description:
+      'Removes sessions from a dataset. The sessions themselves are untouched;\nonly their dataset membership is removed. Sessions that are not in the\ndataset are ignored, so the call is safe to repeat.\n\nTakes the same body as the add operation, so an add is undone in one call\nrather than one call per session. `dry_run=true` validates the dataset and\nthe session ids without mutating, returning `204` on a hit and `404` if the\ndataset does not exist.\n',
+    successStatus: 204,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'dataset_id',
+        in: 'path',
+        required: true,
+        aliases: ['dataset-id', 'dataset_id'],
+        type: 'string',
+        description:
+          'Stable dataset identifier, returned by create or by the Agent Analytics read surface.',
+      },
+      {
+        name: 'dry_run',
+        in: 'query',
+        required: false,
+        aliases: ['dry-run', 'dry_run'],
+        type: 'boolean',
+        description: 'Validate request without performing mutation.',
+      },
+      {
+        name: 'Idempotency-Key',
+        in: 'header',
+        required: true,
+        aliases: ['idempotency-key'],
+        type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
+      },
+    ],
+    body: [
+      {
+        name: 'session_ids',
+        required: true,
+        aliases: ['session-ids', 'session_ids'],
+        type: 'array',
+        nullable: false,
+        description:
+          'Session identifiers. All must belong to the path project.',
+        items: {
+          type: 'string',
+        },
+      },
+    ],
+  },
+  {
+    command: ['agent-analytics', 'datasets', 'add-sessions'],
+    method: 'POST',
+    operationId: 'addAgentAnalyticsDatasetSessions',
+    path: '/v1/projects/{project_id}/agent-analytics/datasets/{dataset_id}/sessions',
+    requiredScopes: ['analytics:write'],
+    summary: 'Add sessions to an Agent Analytics dataset',
+    description:
+      'Adds sessions to a dataset. Sessions already in the dataset are ignored, so\nthe call is safe to repeat. Every session must belong to the path project;\na session from another project fails the whole request with `422`.\n',
+    successStatus: 200,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'dataset_id',
+        in: 'path',
+        required: true,
+        aliases: ['dataset-id', 'dataset_id'],
+        type: 'string',
+        description:
+          'Stable dataset identifier, returned by create or by the Agent Analytics read surface.',
+      },
+      {
+        name: 'Idempotency-Key',
+        in: 'header',
+        required: true,
+        aliases: ['idempotency-key'],
+        type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
+      },
+    ],
+    body: [
+      {
+        name: 'session_ids',
+        required: true,
+        aliases: ['session-ids', 'session_ids'],
+        type: 'array',
+        nullable: false,
+        description:
+          'Session identifiers. All must belong to the path project.',
+        items: {
+          type: 'string',
+        },
+      },
+    ],
+  },
+  {
+    command: ['agent-analytics', 'evaluators', 'create'],
+    method: 'POST',
+    operationId: 'createAgentAnalyticsEvaluator',
+    path: '/v1/projects/{project_id}/agent-analytics/evaluators',
+    requiredScopes: ['analytics:write'],
+    summary: 'Create an Agent Analytics evaluator',
+    description:
+      'Creates an evaluator in the inactive state. Activation is a separate\npermission and is not exposed by this API — activate in the Agent Analytics\nUI once the evaluator has been reviewed.\n\n`tags` constrains what a result may record. Supplying them for a `binary` or\n`categorical` evaluator is what keeps results to a known set of values\nrather than free-form model output.\n\nListing and reading evaluators is served by the Agent Analytics MCP read\nsurface, not by this API.\n',
+    successStatus: 201,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'Idempotency-Key',
+        in: 'header',
+        required: true,
+        aliases: ['idempotency-key'],
+        type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
+      },
+    ],
+    body: [
+      {
+        name: 'topic',
+        required: true,
+        aliases: ['topic'],
+        type: 'string',
+        nullable: false,
+        description: 'Human-readable evaluator name.',
+      },
+      {
+        name: 'output_type',
+        required: true,
+        aliases: ['output-type', 'output_type'],
+        type: 'string',
+        nullable: false,
+        enum: ['binary', 'categorical', 'score'],
+      },
+      {
+        name: 'description',
+        required: true,
+        aliases: ['description'],
+        type: 'string',
+        nullable: false,
+        description: 'Evaluator prompt or rubric.',
+      },
+      {
+        name: 'tags',
+        required: false,
+        aliases: ['tags'],
+        type: 'array',
+        nullable: false,
+        description: 'Required for `binary` and `categorical` evaluators.',
+        items: {
+          type: 'object',
+          required: ['id', 'label', 'description'],
+          properties: {
+            id: {
+              type: 'string',
+            },
+            label: {
+              type: 'string',
+              description:
+                'Value stored on a result for this tag, such as `RESP_DATA_RESPONSE_MISMATCH`.',
+            },
+            description: {
+              type: 'string',
+            },
+          },
+        },
+      },
+      {
+        name: 'suite_id',
+        required: false,
+        aliases: ['suite-id', 'suite_id'],
+        type: 'string',
+        nullable: true,
+      },
+    ],
+  },
+  {
+    command: ['agent-analytics', 'evaluators', 'update'],
+    method: 'PATCH',
+    operationId: 'updateAgentAnalyticsEvaluator',
+    path: '/v1/projects/{project_id}/agent-analytics/evaluators/{evaluator_stable_id}',
+    requiredScopes: ['analytics:write'],
+    summary: 'Update an Agent Analytics evaluator',
+    description:
+      'Updates an evaluator addressed by its stable identifier. Absent fields are\nunchanged. Each update creates a new inactive version; the response `id` is\nthat new version, and `stable_id` is unchanged.\n\nUpdating does not activate. An evaluator already active in the UI keeps\nserving its current active version until the new one is promoted there.\n',
+    successStatus: 200,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'evaluator_stable_id',
+        in: 'path',
+        required: true,
+        aliases: ['evaluator-stable-id', 'evaluator_stable_id'],
+        type: 'string',
+        description:
+          'Evaluator identifier that survives updates. Prefer this over a version\nidentifier, which changes each time the evaluator is updated.\n',
+      },
+      {
+        name: 'Idempotency-Key',
+        in: 'header',
+        required: true,
+        aliases: ['idempotency-key'],
+        type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
+      },
+    ],
+    body: [
+      {
+        name: 'topic',
+        required: false,
+        aliases: ['topic'],
+        type: 'string',
+        nullable: false,
+      },
+      {
+        name: 'description',
+        required: false,
+        aliases: ['description'],
+        type: 'string',
+        nullable: false,
+      },
+      {
+        name: 'tags',
+        required: false,
+        aliases: ['tags'],
+        type: 'array',
+        nullable: false,
+        description: 'Replaces the full tag set when present.',
+        items: {
+          type: 'object',
+          required: ['id', 'label', 'description'],
+          properties: {
+            id: {
+              type: 'string',
+            },
+            label: {
+              type: 'string',
+              description:
+                'Value stored on a result for this tag, such as `RESP_DATA_RESPONSE_MISMATCH`.',
+            },
+            description: {
+              type: 'string',
+            },
+          },
+        },
+      },
+      {
+        name: 'suite_id',
+        required: false,
+        aliases: ['suite-id', 'suite_id'],
+        type: 'string',
+        nullable: true,
+      },
+    ],
+  },
+  {
+    command: ['agent-analytics', 'eval-runs', 'list'],
+    method: 'GET',
+    operationId: 'listAgentAnalyticsEvalRuns',
+    path: '/v1/projects/{project_id}/agent-analytics/eval-runs',
+    requiredScopes: ['analytics:read'],
+    summary: 'List Agent Analytics eval runs',
+    description:
+      'Returns eval runs for the project, most recent first. A run is a batch\nevaluation of sessions by one or more evaluators; it is asynchronous, so a\nfreshly triggered run is returned with a pending status and no results.\n',
+    successStatus: 200,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'limit',
+        in: 'query',
+        required: false,
+        aliases: ['limit'],
+        type: 'integer',
+        description: 'Number of items to return. Defaults to 50, max 200.',
+      },
+      {
+        name: 'cursor',
+        in: 'query',
+        required: false,
+        aliases: ['cursor', 'next-cursor', 'next_cursor'],
+        type: 'string',
+        description:
+          'Opaque cursor from `pagination.next_cursor` on the previous response.\nNumeric offsets are capped by the underlying search index (10,000 results\nper query). Well-formed pagination stops before that window; requests whose\ncursor would exceed it return 400 `pagination_not_supported`.\n',
+      },
+      {
+        name: 'status',
+        in: 'query',
+        required: false,
+        aliases: ['status'],
+        type: 'string',
+        description: 'Filter to runs in one lifecycle state.',
+      },
+    ],
+    body: [],
+  },
+  {
+    command: ['agent-analytics', 'eval-runs', 'trigger'],
+    method: 'POST',
+    operationId: 'triggerAgentAnalyticsEvalRun',
+    path: '/v1/projects/{project_id}/agent-analytics/eval-runs',
+    requiredScopes: ['analytics:write'],
+    summary: 'Trigger an Agent Analytics eval run',
+    description:
+      'Starts an asynchronous eval run and returns it immediately with a pending\nstatus. Poll the run by id, or read results through the Agent Analytics read\nsurface once it completes.\n\nTarget the run either at a dataset or at a session list, not both. Caps are\nenforced server-side: 10 evaluators and 100 targeted sessions per run.\nFor larger datasets, only the first 100 members are targeted and the\nacceptance response includes a truncation warning. This selection warning\nis not persisted on the run returned by later get/list calls.\n',
+    successStatus: 201,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'Idempotency-Key',
+        in: 'header',
+        required: true,
+        aliases: ['idempotency-key'],
+        type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
+      },
+    ],
+    body: [
+      {
+        name: 'evaluator_ids',
+        required: true,
+        aliases: ['evaluator-ids', 'evaluator_ids'],
+        type: 'array',
+        nullable: false,
+        description:
+          'Evaluator version identifiers returned by create or update. Evaluator updates use stable identifiers instead.',
+        items: {
+          type: 'string',
+        },
+      },
+      {
+        name: 'dataset_id',
+        required: false,
+        aliases: ['dataset-id', 'dataset_id'],
+        type: 'string',
+        nullable: false,
+        description:
+          'Evaluate the sessions in this dataset. Mutually exclusive with `session_ids`; exactly one of the two is required.',
+      },
+      {
+        name: 'session_ids',
+        required: false,
+        aliases: ['session-ids', 'session_ids'],
+        type: 'array',
+        nullable: false,
+        description:
+          'Evaluate these sessions. Mutually exclusive with `dataset_id`; exactly one of the two is required.',
+        items: {
+          type: 'string',
+        },
+      },
+      {
+        name: 'sample_size',
+        required: false,
+        aliases: ['sample-size', 'sample_size'],
+        type: 'integer',
+        nullable: false,
+        description:
+          'Retained for compatibility. This endpoint targets explicit session\nIDs, including when expanding a dataset, so sample_size does not\nreduce the selected sessions. All supplied IDs are targeted,\nwith dataset expansion capped at the first 100 members.\n',
+      },
+    ],
+  },
+  {
+    command: ['agent-analytics', 'eval-runs', 'get'],
+    method: 'GET',
+    operationId: 'getAgentAnalyticsEvalRun',
+    path: '/v1/projects/{project_id}/agent-analytics/eval-runs/{eval_run_id}',
+    requiredScopes: ['analytics:read'],
+    summary: 'Get an Agent Analytics eval run',
+    description:
+      'Returns one eval run by id, including progress counters and, once the run\nfinishes, cost and latency. Per-session results are read through the Agent\nAnalytics read surface, not here.\n',
+    successStatus: 200,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'eval_run_id',
+        in: 'path',
+        required: true,
+        aliases: ['eval-run-id', 'eval_run_id'],
+        type: 'string',
+        description: 'Stable eval run identifier returned by trigger or list.',
+      },
+    ],
+    body: [],
+  },
+  {
+    command: ['mcp-analytics', 'servers', 'list'],
+    method: 'GET',
+    operationId: 'listMcpAnalyticsServers',
+    path: '/v1/projects/{project_id}/mcp-analytics/servers',
+    requiredScopes: ['analytics:read'],
+    summary: 'List MCP Analytics servers',
+    description:
+      'Returns the MCP servers configured for the project. A project with no MCP\nservers returns 200 and an empty `data` array.\n',
+    successStatus: 200,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+    ],
+    body: [],
+  },
+  {
+    command: ['mcp-analytics', 'taxonomy', 'get'],
+    method: 'GET',
+    operationId: 'getMcpAnalyticsTaxonomy',
+    path: '/v1/projects/{project_id}/mcp-analytics/servers/{server_id}/taxonomy',
+    requiredScopes: ['analytics:read'],
+    summary: 'Get the active MCP taxonomy',
+    description:
+      "Returns the server's active topic tree. The resource id is the server id.\nA visible server with no pinned taxonomy returns 200, null run fields, and\n`nodes: []`. An unknown server returns 404.\n",
+    successStatus: 200,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'server_id',
+        in: 'path',
+        required: true,
+        aliases: ['server', 'server-id', 'server_id'],
+        type: 'string',
+        description: 'Server id.',
+      },
+      {
+        name: 'parent_id',
+        in: 'query',
+        required: false,
+        aliases: ['parent', 'parent-id', 'parent_id'],
+        type: 'string',
+        description:
+          "Node selector. Omit it for every node in the active tree. `root`\nreturns root nodes. Any other value is a stable topic id and returns\nthat topic's direct children. An unknown parent returns 404 when a\ntaxonomy is pinned.\n",
+      },
+    ],
+    body: [],
+  },
+  {
+    command: ['mcp-analytics', 'topics', 'get'],
+    method: 'GET',
+    operationId: 'getMcpAnalyticsTopic',
+    path: '/v1/projects/{project_id}/mcp-analytics/servers/{server_id}/topics/{topic_id}',
+    requiredScopes: ['analytics:read'],
+    summary: 'Get an MCP taxonomy topic',
+    description:
+      'Returns one topic and up to eight example episodes. Examples are not a\npage. Use the episode list to page through episodes.\n',
+    successStatus: 200,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'server_id',
+        in: 'path',
+        required: true,
+        aliases: ['server', 'server-id', 'server_id'],
+        type: 'string',
+        description: 'Server id.',
+      },
+      {
+        name: 'topic_id',
+        in: 'path',
+        required: true,
+        aliases: ['topic', 'topic-id', 'topic_id'],
+        type: 'string',
+        description: 'Stable topic id. `root` is not a topic id.',
+      },
+    ],
+    body: [],
+  },
+  {
+    command: ['mcp-analytics', 'episodes', 'list'],
+    method: 'GET',
+    operationId: 'listMcpAnalyticsEpisodes',
+    path: '/v1/projects/{project_id}/mcp-analytics/servers/{server_id}/topics/{topic_id}/episodes',
+    requiredScopes: ['analytics:read'],
+    summary: 'List episodes for an MCP topic',
+    description:
+      'Returns a page of episode summaries for one topic. The default page size\nis 25 and the maximum is 100. Keep the same filters\nwhen following `next_cursor`.\n',
+    successStatus: 200,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'server_id',
+        in: 'path',
+        required: true,
+        aliases: ['server', 'server-id', 'server_id'],
+        type: 'string',
+        description: 'Server id.',
+      },
+      {
+        name: 'topic_id',
+        in: 'path',
+        required: true,
+        aliases: ['topic', 'topic-id', 'topic_id'],
+        type: 'string',
+        description: 'Stable topic id.',
+      },
+      {
+        name: 'started_after',
+        in: 'query',
+        required: false,
+        aliases: ['started-after', 'started_after'],
+        type: 'string',
+        description:
+          'Include episodes that started at or after this RFC 3339 timestamp.',
+      },
+      {
+        name: 'started_before',
+        in: 'query',
+        required: false,
+        aliases: ['started-before', 'started_before'],
+        type: 'string',
+        description:
+          'Include episodes that started before this RFC 3339 timestamp.',
+      },
+      {
+        name: 'lane',
+        in: 'query',
+        required: false,
+        aliases: ['lane'],
+        type: 'string',
+        description: 'Exact stored lane.',
+      },
+      {
+        name: 'client_name',
+        in: 'query',
+        required: false,
+        aliases: ['client-name', 'client_name'],
+        type: 'string',
+        description: 'Exact stored client name.',
+      },
+      {
+        name: 'auth_type',
+        in: 'query',
+        required: false,
+        aliases: ['auth-type', 'auth_type'],
+        type: 'string',
+        description: 'Exact stored auth type.',
+      },
+      {
+        name: 'has_error',
+        in: 'query',
+        required: false,
+        aliases: ['has-error', 'has_error'],
+        type: 'boolean',
+        description: 'Whether the episode recorded an error.',
+      },
+      {
+        name: 'is_thrash',
+        in: 'query',
+        required: false,
+        aliases: ['is-thrash', 'is_thrash'],
+        type: 'boolean',
+        description: 'Whether the episode was classified as thrash.',
+      },
+      {
+        name: 'cursor',
+        in: 'query',
+        required: false,
+        aliases: ['cursor', 'next-cursor', 'next_cursor'],
+        type: 'string',
+        description:
+          'Opaque cursor from `pagination.next_cursor` on the previous response.',
+      },
+      {
+        name: 'limit',
+        in: 'query',
+        required: false,
+        aliases: ['limit'],
+        type: 'integer',
+        description:
+          'Number of episodes to return. Defaults to 25, maximum 100.',
+      },
+    ],
+    body: [],
+  },
+  {
+    command: ['mcp-analytics', 'episodes', 'get'],
+    method: 'GET',
+    operationId: 'getMcpAnalyticsEpisode',
+    path: '/v1/projects/{project_id}/mcp-analytics/episodes/{episode_id}',
+    requiredScopes: ['analytics:read'],
+    summary: 'Get an MCP episode',
+    description:
+      'Returns one episode, including its project, server, auth type, and topic\nbreadcrumb. A missing or cross-project episode returns 404.\n',
+    successStatus: 200,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'episode_id',
+        in: 'path',
+        required: true,
+        aliases: ['episode', 'episode-id', 'episode_id'],
+        type: 'string',
+        description: 'Episode id returned by the topic or episode list.',
+      },
+    ],
+    body: [],
+  },
+  {
+    command: ['mcp-analytics', 'calls', 'list'],
+    method: 'GET',
+    operationId: 'listMcpAnalyticsEpisodeCalls',
+    path: '/v1/projects/{project_id}/mcp-analytics/episodes/{episode_id}/calls',
+    requiredScopes: ['analytics:read'],
+    summary: 'List tool calls in an MCP episode',
+    description:
+      'Returns the complete episode tool flow in event time and event id order, including recorded\nproperties, rationale, duration, and errors. Properties are returned as\nrecorded; individual input or output fields may be absent.\nA missing or cross-project episode returns 404.\n',
+    successStatus: 200,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'episode_id',
+        in: 'path',
+        required: true,
+        aliases: ['episode', 'episode-id', 'episode_id'],
+        type: 'string',
+        description: 'Episode id returned by the topic or episode list.',
       },
     ],
     body: [],
@@ -112,6 +972,8 @@ export const CLI_OPERATIONS = [
     path: '/v1/context',
     requiredScopes: ['projects:read'],
     summary: 'Get authenticated context',
+    description:
+      'Returns the authenticated principal and organization context.',
     successStatus: 200,
     parameters: [],
     body: [],
@@ -123,14 +985,17 @@ export const CLI_OPERATIONS = [
     path: '/v1/projects',
     requiredScopes: ['projects:read'],
     summary: 'List projects',
+    description: 'Returns projects visible to the authenticated principal.',
     successStatus: 200,
     parameters: [
       {
         name: 'cursor',
         in: 'query',
         required: false,
-        aliases: ['cursor'],
+        aliases: ['cursor', 'next-cursor', 'next_cursor'],
         type: 'string',
+        description:
+          'Opaque cursor from `pagination.next_cursor` on the previous response.\nNumeric offsets are capped by the underlying search index (10,000 results\nper query). Well-formed pagination stops before that window; requests whose\ncursor would exceed it return 400 `pagination_not_supported`.\n',
       },
       {
         name: 'limit',
@@ -138,6 +1003,7 @@ export const CLI_OPERATIONS = [
         required: false,
         aliases: ['limit'],
         type: 'integer',
+        description: 'Number of items to return. Defaults to 50, max 200.',
       },
       {
         name: 'sort',
@@ -145,6 +1011,8 @@ export const CLI_OPERATIONS = [
         required: false,
         aliases: ['sort'],
         type: 'string',
+        description:
+          'Sort field. Prefix with `-` for descending. Supported values are `updated_at` and `name`.',
       },
       {
         name: 'q',
@@ -152,6 +1020,30 @@ export const CLI_OPERATIONS = [
         required: false,
         aliases: ['q', 'query'],
         type: 'string',
+        description: 'Full-text search query.',
+      },
+    ],
+    body: [],
+  },
+  {
+    command: ['projects', 'api-keys', 'get'],
+    method: 'GET',
+    operationId: 'getProjectApiKey',
+    path: '/v1/projects/api-key',
+    requiredScopes: ['projects:read'],
+    summary: 'Retrieve a project API key',
+    description:
+      'Provides the API key for a project. A project ID is required when the\norganization has more than one project.\n',
+    successStatus: 200,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'query',
+        required: false,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'The project ID. Required when the organization has more than one project.\n',
       },
     ],
     body: [],
@@ -164,22 +1056,27 @@ export const CLI_OPERATIONS = [
     path: '/v1/events/check-recent-ingestion',
     requiredScopes: [],
     summary: 'Check recent event ingestion with an ingestion API key',
+    description:
+      'Checks whether Amplitude received any events for the project associated\nwith the supplied ingestion API key during the preceding eight hours.\n\n`observed` means at least one event was received in the evaluated window.\n`not_observed` means no events were received. `inconclusive` means no events\nwere found, but the available data could not confirm their absence. Use the\nreturned window when reporting or comparing results.\n\nThe window uses server upload time: when Amplitude received each event,\nrather than the event time supplied by the sender.\n\nProvide `polling_timeout_seconds` to request server polling guidance.\nWhile another check is advised, successful responses include\n`poll_after_seconds`; its omission means clients should stop polling.\n',
     successStatus: 200,
     parameters: [],
     body: [
       {
         name: 'api_key',
         required: true,
-        aliases: ['api-key'],
+        aliases: ['api-key', 'api_key'],
         type: 'string',
         nullable: false,
+        description: 'Ingestion API key for the Amplitude project to check.',
       },
       {
         name: 'polling_timeout_seconds',
         required: false,
-        aliases: ['timeout-seconds'],
+        aliases: ['timeout-seconds', 'polling_timeout_seconds'],
         type: 'integer',
         nullable: false,
+        description:
+          'Maximum polling window requested by the caller. Clients should complete\nthe initial check even if it exceeds this window and use the window only\nto limit subsequent polls. Its presence requests polling guidance; it is\nnot an HTTP request timeout, and each HTTP request performs one check.\n',
       },
     ],
   },
@@ -196,8 +1093,10 @@ export const CLI_OPERATIONS = [
         name: 'cursor',
         in: 'query',
         required: false,
-        aliases: ['cursor'],
+        aliases: ['cursor', 'next-cursor', 'next_cursor'],
         type: 'string',
+        description:
+          'Opaque cursor from `pagination.next_cursor` on the previous response.\nNumeric offsets are capped by the underlying search index (10,000 results\nper query). Well-formed pagination stops before that window; requests whose\ncursor would exceed it return 400 `pagination_not_supported`.\n',
       },
       {
         name: 'limit',
@@ -205,6 +1104,7 @@ export const CLI_OPERATIONS = [
         required: false,
         aliases: ['limit'],
         type: 'integer',
+        description: 'Number of items to return. Defaults to 50, max 200.',
       },
     ],
     body: [],
@@ -224,6 +1124,8 @@ export const CLI_OPERATIONS = [
         required: true,
         aliases: ['partner'],
         type: 'string',
+        description:
+          'Destination partner key (e.g. braze, kinesis_datastream).',
       },
     ],
     body: [],
@@ -241,15 +1143,19 @@ export const CLI_OPERATIONS = [
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'cursor',
         in: 'query',
         required: false,
-        aliases: ['cursor'],
+        aliases: ['cursor', 'next-cursor', 'next_cursor'],
         type: 'string',
+        description:
+          'Opaque cursor from `pagination.next_cursor` on the previous response.\nNumeric offsets are capped by the underlying search index (10,000 results\nper query). Well-formed pagination stops before that window; requests whose\ncursor would exceed it return 400 `pagination_not_supported`.\n',
       },
       {
         name: 'limit',
@@ -257,6 +1163,7 @@ export const CLI_OPERATIONS = [
         required: false,
         aliases: ['limit'],
         type: 'integer',
+        description: 'Number of items to return. Defaults to 50, max 200.',
       },
       {
         name: 'q',
@@ -264,6 +1171,7 @@ export const CLI_OPERATIONS = [
         required: false,
         aliases: ['q', 'query'],
         type: 'string',
+        description: 'Full-text search query.',
       },
     ],
     body: [],
@@ -281,8 +1189,10 @@ export const CLI_OPERATIONS = [
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'Idempotency-Key',
@@ -290,13 +1200,15 @@ export const CLI_OPERATIONS = [
         required: true,
         aliases: ['idempotency-key'],
         type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
       },
     ],
     body: [
       {
         name: 'event_type',
         required: true,
-        aliases: ['event-type', 'type'],
+        aliases: ['event-type', 'type', 'event_type'],
         type: 'string',
         nullable: false,
       },
@@ -316,37 +1228,46 @@ export const CLI_OPERATIONS = [
     path: '/v1/projects/{project_id}/events/check-recent-ingestion',
     requiredScopes: ['analytics:read'],
     summary: 'Check recent event ingestion',
+    description:
+      'Checks whether events reached an Amplitude project during a recent time\nwindow. Provide `event_type` to check one exact event type, or omit it to\ncheck for any event. The default lookback is 10 minutes. The returned\nwindow can begin up to five minutes earlier so the evaluation covers the\ncomplete starting interval.\n\n`observed` means at least one matching event was found. `not_observed`\nmeans no matching event was found in the evaluated window. `inconclusive`\nmeans no matching event was found, but complete recent data was not\navailable to confirm its absence. Use the returned window when reporting\nor comparing results.\n\nThis POST computes a result and does not mutate state, so it does not\nrequire an `Idempotency-Key`.\n\nProvide `polling_timeout_seconds` to request server polling guidance.\nWhile another check is advised, successful responses include\n`poll_after_seconds`; its omission means clients should stop polling.\n',
     successStatus: 200,
     parameters: [
       {
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
     ],
     body: [
       {
         name: 'event_type',
         required: false,
-        aliases: ['event-type', 'type'],
+        aliases: ['event-type', 'type', 'event_type'],
         type: 'string',
         nullable: false,
+        description: 'Exact event type to check. Omit to check for any event.',
       },
       {
         name: 'lookback_minutes',
         required: false,
-        aliases: ['lookback-minutes'],
+        aliases: ['lookback-minutes', 'lookback_minutes'],
         type: 'integer',
         nullable: false,
+        description:
+          'Number of recent minutes to evaluate. The returned window can begin up\nto five minutes earlier to cover the complete starting interval.\n',
       },
       {
         name: 'polling_timeout_seconds',
         required: false,
-        aliases: ['timeout-seconds'],
+        aliases: ['timeout-seconds', 'polling_timeout_seconds'],
         type: 'integer',
         nullable: false,
+        description:
+          'Maximum polling window requested by the caller. Clients should complete\nthe initial check even if it exceeds this window and use the window only\nto limit subsequent polls. Its presence requests polling guidance; it is\nnot an HTTP request timeout, and each HTTP request performs one check.\n',
       },
     ],
   },
@@ -363,22 +1284,27 @@ export const CLI_OPERATIONS = [
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'event_id',
         in: 'path',
         required: true,
-        aliases: ['event', 'event-id', 'event-type'],
+        aliases: ['event', 'event-id', 'event-type', 'event_id'],
         type: 'string',
+        description:
+          'Public event identifier. This value is the event type name (the string used when sending the event to Amplitude).',
       },
       {
         name: 'dry_run',
         in: 'query',
         required: false,
-        aliases: ['dry-run'],
+        aliases: ['dry-run', 'dry_run'],
         type: 'boolean',
+        description: 'Validate request without performing mutation.',
       },
       {
         name: 'Idempotency-Key',
@@ -386,6 +1312,8 @@ export const CLI_OPERATIONS = [
         required: true,
         aliases: ['idempotency-key'],
         type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
       },
     ],
     body: [],
@@ -403,15 +1331,19 @@ export const CLI_OPERATIONS = [
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'event_id',
         in: 'path',
         required: true,
-        aliases: ['event', 'event-id', 'event-type'],
+        aliases: ['event', 'event-id', 'event-type', 'event_id'],
         type: 'string',
+        description:
+          'Public event identifier. This value is the event type name (the string used when sending the event to Amplitude).',
       },
     ],
     body: [],
@@ -429,15 +1361,19 @@ export const CLI_OPERATIONS = [
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'event_id',
         in: 'path',
         required: true,
-        aliases: ['event', 'event-id', 'event-type'],
+        aliases: ['event', 'event-id', 'event-type', 'event_id'],
         type: 'string',
+        description:
+          'Public event identifier. This value is the event type name (the string used when sending the event to Amplitude).',
       },
       {
         name: 'Idempotency-Key',
@@ -445,6 +1381,8 @@ export const CLI_OPERATIONS = [
         required: true,
         aliases: ['idempotency-key'],
         type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
       },
     ],
     body: [
@@ -458,7 +1396,7 @@ export const CLI_OPERATIONS = [
       {
         name: 'is_active',
         required: false,
-        aliases: ['is-active'],
+        aliases: ['is-active', 'is_active'],
         type: 'boolean',
         nullable: false,
       },
@@ -471,28 +1409,36 @@ export const CLI_OPERATIONS = [
     path: '/v1/projects/{project_id}/events/{event_id}/event-properties',
     requiredScopes: ['taxonomy:read'],
     summary: 'List event properties for an event',
+    description:
+      'Returns properties bound to a specific event, including ingested-only\nproperties (those with `is_in_schema: false`). Use the `is_in_schema`\nflag to detect whether a `PATCH` will succeed before issuing it.\n',
     successStatus: 200,
     parameters: [
       {
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'event_id',
         in: 'path',
         required: true,
-        aliases: ['event', 'event-id', 'event-type'],
+        aliases: ['event', 'event-id', 'event-type', 'event_id'],
         type: 'string',
+        description:
+          'Public event identifier. This value is the event type name (the string used when sending the event to Amplitude).',
       },
       {
         name: 'cursor',
         in: 'query',
         required: false,
-        aliases: ['cursor'],
+        aliases: ['cursor', 'next-cursor', 'next_cursor'],
         type: 'string',
+        description:
+          'Opaque cursor from `pagination.next_cursor` on the previous response.\nNumeric offsets are capped by the underlying search index (10,000 results\nper query). Well-formed pagination stops before that window; requests whose\ncursor would exceed it return 400 `pagination_not_supported`.\n',
       },
       {
         name: 'limit',
@@ -500,6 +1446,7 @@ export const CLI_OPERATIONS = [
         required: false,
         aliases: ['limit'],
         type: 'integer',
+        description: 'Number of items to return. Defaults to 50, max 200.',
       },
       {
         name: 'q',
@@ -507,6 +1454,7 @@ export const CLI_OPERATIONS = [
         required: false,
         aliases: ['q', 'query'],
         type: 'string',
+        description: 'Full-text search query.',
       },
     ],
     body: [],
@@ -518,21 +1466,27 @@ export const CLI_OPERATIONS = [
     path: '/v1/projects/{project_id}/events/{event_id}/event-properties',
     requiredScopes: ['taxonomy:write'],
     summary: 'Create event property',
+    description:
+      "Creates an event property and adds it to the project's tracking plan\n(`is_in_schema: true` after success). If the property already exists in\nthe schema, the existing resource is returned without modification.\nIf the property exists ingested-only (`is_in_schema: false`), this call\npromotes it into the schema with the metadata supplied here.\n",
     successStatus: 201,
     parameters: [
       {
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'event_id',
         in: 'path',
         required: true,
-        aliases: ['event', 'event-id', 'event-type'],
+        aliases: ['event', 'event-id', 'event-type', 'event_id'],
         type: 'string',
+        description:
+          'Public event identifier. This value is the event type name (the string used when sending the event to Amplitude).',
       },
       {
         name: 'Idempotency-Key',
@@ -540,13 +1494,15 @@ export const CLI_OPERATIONS = [
         required: true,
         aliases: ['idempotency-key'],
         type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
       },
     ],
     body: [
       {
         name: 'property_name',
         required: true,
-        aliases: ['property', 'property-name', 'name'],
+        aliases: ['property', 'property-name', 'name', 'property_name'],
         type: 'string',
         nullable: false,
       },
@@ -560,24 +1516,29 @@ export const CLI_OPERATIONS = [
       {
         name: 'data_type',
         required: false,
-        aliases: ['data-type', 'type'],
+        aliases: ['data-type', 'type', 'data_type'],
         type: 'string',
         nullable: true,
         enum: ['string', 'number', 'boolean', 'object', 'enum', 'any'],
+        description:
+          'Logical data type of a property. `null` means untyped at the source;\nclients should treat it as `string` for ingestion.\n',
       },
       {
         name: 'is_array_type',
         required: false,
-        aliases: ['is-array'],
+        aliases: ['is-array', 'is_array_type'],
         type: 'boolean',
         nullable: false,
       },
       {
         name: 'enum_values',
         required: false,
-        aliases: ['enum-values'],
+        aliases: ['enum-values', 'enum_values'],
         type: 'array',
         nullable: false,
+        items: {
+          type: 'string',
+        },
       },
       {
         name: 'regex',
@@ -589,7 +1550,7 @@ export const CLI_OPERATIONS = [
       {
         name: 'is_hidden',
         required: false,
-        aliases: ['is-hidden'],
+        aliases: ['is-hidden', 'is_hidden'],
         type: 'boolean',
         nullable: false,
       },
@@ -599,6 +1560,9 @@ export const CLI_OPERATIONS = [
         aliases: ['classifications'],
         type: 'array',
         nullable: false,
+        items: {
+          type: 'string',
+        },
       },
     ],
   },
@@ -615,29 +1579,36 @@ export const CLI_OPERATIONS = [
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'event_id',
         in: 'path',
         required: true,
-        aliases: ['event', 'event-id', 'event-type'],
+        aliases: ['event', 'event-id', 'event-type', 'event_id'],
         type: 'string',
+        description:
+          'Public event identifier. This value is the event type name (the string used when sending the event to Amplitude).',
       },
       {
         name: 'event_property_id',
         in: 'path',
         required: true,
-        aliases: ['property', 'property-name', 'name'],
+        aliases: ['property', 'property-name', 'name', 'event_property_id'],
         type: 'string',
+        description:
+          'Public event property identifier. Equal to `property_name`. URL-encode\nwhen the property name contains spaces or special characters.\n',
       },
       {
         name: 'dry_run',
         in: 'query',
         required: false,
-        aliases: ['dry-run'],
+        aliases: ['dry-run', 'dry_run'],
         type: 'boolean',
+        description: 'Validate request without performing mutation.',
       },
       {
         name: 'Idempotency-Key',
@@ -645,6 +1616,8 @@ export const CLI_OPERATIONS = [
         required: true,
         aliases: ['idempotency-key'],
         type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
       },
     ],
     body: [],
@@ -662,22 +1635,28 @@ export const CLI_OPERATIONS = [
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'event_id',
         in: 'path',
         required: true,
-        aliases: ['event', 'event-id', 'event-type'],
+        aliases: ['event', 'event-id', 'event-type', 'event_id'],
         type: 'string',
+        description:
+          'Public event identifier. This value is the event type name (the string used when sending the event to Amplitude).',
       },
       {
         name: 'event_property_id',
         in: 'path',
         required: true,
-        aliases: ['property', 'property-name', 'name'],
+        aliases: ['property', 'property-name', 'name', 'event_property_id'],
         type: 'string',
+        description:
+          'Public event property identifier. Equal to `property_name`. URL-encode\nwhen the property name contains spaces or special characters.\n',
       },
     ],
     body: [],
@@ -689,28 +1668,36 @@ export const CLI_OPERATIONS = [
     path: '/v1/projects/{project_id}/events/{event_id}/event-properties/{event_property_id}',
     requiredScopes: ['taxonomy:write'],
     summary: 'Update event property metadata',
+    description:
+      'Updates metadata on an event property. Returns `422 not_in_schema` if\nthe property is ingested-only (`is_in_schema: false`); promote it via\n`POST` first. Field absent means leave unchanged; field with `null`\nclears (where allowed). `enum_values` and `classifications` replace the\narray entirely — there is no per-item add/remove.\n',
     successStatus: 200,
     parameters: [
       {
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'event_id',
         in: 'path',
         required: true,
-        aliases: ['event', 'event-id', 'event-type'],
+        aliases: ['event', 'event-id', 'event-type', 'event_id'],
         type: 'string',
+        description:
+          'Public event identifier. This value is the event type name (the string used when sending the event to Amplitude).',
       },
       {
         name: 'event_property_id',
         in: 'path',
         required: true,
-        aliases: ['property', 'property-name', 'name'],
+        aliases: ['property', 'property-name', 'name', 'event_property_id'],
         type: 'string',
+        description:
+          'Public event property identifier. Equal to `property_name`. URL-encode\nwhen the property name contains spaces or special characters.\n',
       },
       {
         name: 'Idempotency-Key',
@@ -718,6 +1705,8 @@ export const CLI_OPERATIONS = [
         required: true,
         aliases: ['idempotency-key'],
         type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
       },
     ],
     body: [
@@ -731,24 +1720,29 @@ export const CLI_OPERATIONS = [
       {
         name: 'data_type',
         required: false,
-        aliases: ['data-type', 'type'],
+        aliases: ['data-type', 'type', 'data_type'],
         type: 'string',
         nullable: true,
         enum: ['string', 'number', 'boolean', 'object', 'enum', 'any'],
+        description:
+          'Logical data type of a property. `null` means untyped at the source;\nclients should treat it as `string` for ingestion.\n',
       },
       {
         name: 'is_array_type',
         required: false,
-        aliases: ['is-array'],
+        aliases: ['is-array', 'is_array_type'],
         type: 'boolean',
         nullable: false,
       },
       {
         name: 'enum_values',
         required: false,
-        aliases: ['enum-values'],
+        aliases: ['enum-values', 'enum_values'],
         type: 'array',
         nullable: false,
+        items: {
+          type: 'string',
+        },
       },
       {
         name: 'regex',
@@ -760,7 +1754,7 @@ export const CLI_OPERATIONS = [
       {
         name: 'is_hidden',
         required: false,
-        aliases: ['is-hidden'],
+        aliases: ['is-hidden', 'is_hidden'],
         type: 'boolean',
         nullable: false,
       },
@@ -770,8 +1764,281 @@ export const CLI_OPERATIONS = [
         aliases: ['classifications'],
         type: 'array',
         nullable: false,
+        items: {
+          type: 'string',
+        },
       },
     ],
+  },
+  {
+    command: ['events', 'scheduled-actions', 'delete'],
+    method: 'DELETE',
+    operationId: 'deleteScheduledEventActions',
+    path: '/v1/projects/{project_id}/scheduled-event-actions',
+    requiredScopes: ['taxonomy:write'],
+    summary: 'Cancel scheduled event deletions and blocks',
+    description:
+      'The whole request fails if any id is not a pending scheduled action on the project.\n',
+    successStatus: 204,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'dry_run',
+        in: 'query',
+        required: false,
+        aliases: ['dry-run', 'dry_run'],
+        type: 'boolean',
+        description: 'Validate request without performing mutation.',
+      },
+      {
+        name: 'Idempotency-Key',
+        in: 'header',
+        required: true,
+        aliases: ['idempotency-key'],
+        type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
+      },
+    ],
+    body: [
+      {
+        name: 'ids',
+        required: true,
+        aliases: ['ids'],
+        type: 'array',
+        nullable: false,
+        items: {
+          type: 'string',
+          minLength: 1,
+        },
+      },
+    ],
+  },
+  {
+    command: ['events', 'scheduled-actions', 'list'],
+    method: 'GET',
+    operationId: 'listScheduledEventActions',
+    path: '/v1/projects/{project_id}/scheduled-event-actions',
+    requiredScopes: ['taxonomy:read'],
+    summary: 'List scheduled event deletions and blocks',
+    successStatus: 200,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'cursor',
+        in: 'query',
+        required: false,
+        aliases: ['cursor', 'next-cursor', 'next_cursor'],
+        type: 'string',
+        description:
+          'Opaque cursor from `pagination.next_cursor` on the previous response.\nNumeric offsets are capped by the underlying search index (10,000 results\nper query). Well-formed pagination stops before that window; requests whose\ncursor would exceed it return 400 `pagination_not_supported`.\n',
+      },
+      {
+        name: 'limit',
+        in: 'query',
+        required: false,
+        aliases: ['limit'],
+        type: 'integer',
+        description: 'Number of items to return. Defaults to 50, max 200.',
+      },
+      {
+        name: 'q',
+        in: 'query',
+        required: false,
+        aliases: ['q', 'query'],
+        type: 'string',
+        description: 'Full-text search query.',
+      },
+      {
+        name: 'event_type',
+        in: 'query',
+        required: false,
+        aliases: ['event-type', 'event_type'],
+        type: 'string',
+        description: 'Filter list results to a single event type.',
+      },
+      {
+        name: 'action',
+        in: 'query',
+        required: false,
+        aliases: ['action'],
+        type: 'string',
+        description: 'Filter list results to scheduled deletions or blocks.',
+      },
+      {
+        name: 'status',
+        in: 'query',
+        required: false,
+        aliases: ['status'],
+        type: 'string',
+        description:
+          'Filter list results by lifecycle. Omit to return pending actions.',
+      },
+    ],
+    body: [],
+  },
+  {
+    command: ['events', 'scheduled-actions', 'update'],
+    method: 'PATCH',
+    operationId: 'updateScheduledEventActions',
+    path: '/v1/projects/{project_id}/scheduled-event-actions',
+    requiredScopes: ['taxonomy:write'],
+    summary: 'Reschedule event deletions and blocks',
+    description:
+      'The whole request fails if any id is not a pending scheduled action on the project.\n',
+    successStatus: 200,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'Idempotency-Key',
+        in: 'header',
+        required: true,
+        aliases: ['idempotency-key'],
+        type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
+      },
+    ],
+    body: [
+      {
+        name: 'items',
+        required: true,
+        aliases: ['items'],
+        type: 'array',
+        nullable: false,
+        items: {
+          type: 'object',
+          required: ['id', 'days_from_now'],
+          properties: {
+            id: {
+              type: 'string',
+              minLength: 1,
+            },
+            days_from_now: {
+              type: 'integer',
+              description:
+                'New delay until the action runs. The server computes `target_date`.',
+              minimum: 1,
+            },
+          },
+        },
+      },
+    ],
+  },
+  {
+    command: ['events', 'scheduled-actions', 'create'],
+    method: 'POST',
+    operationId: 'createScheduledEventActions',
+    path: '/v1/projects/{project_id}/scheduled-event-actions',
+    requiredScopes: ['taxonomy:write'],
+    summary: 'Schedule event deletions and blocks',
+    description:
+      'Each `event_type` must already exist on the project and may appear only once\nin `items`. Update and cancel take scheduled-action ids, so they do not look\nup the event again.\nOne pending scheduled action is allowed per event type. If that event\nalready has a pending deletion or block, cancel it before creating another.\nThe whole request fails if any item cannot be created.\n',
+    successStatus: 201,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'Idempotency-Key',
+        in: 'header',
+        required: true,
+        aliases: ['idempotency-key'],
+        type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
+      },
+    ],
+    body: [
+      {
+        name: 'items',
+        required: true,
+        aliases: ['items'],
+        type: 'array',
+        nullable: false,
+        items: {
+          type: 'object',
+          required: ['event_type', 'action', 'days_from_now'],
+          properties: {
+            event_type: {
+              type: 'string',
+              minLength: 1,
+            },
+            action: {
+              type: 'string',
+              description:
+                'Work to apply when `target_date` arrives. `delete` removes the event from\nthe tracking plan (soft-delete if ingested). `block` stops ingestion.\n',
+              enum: ['delete', 'block'],
+            },
+            days_from_now: {
+              type: 'integer',
+              description:
+                'Days until the action runs. The server computes `target_date`.',
+              minimum: 1,
+            },
+          },
+        },
+      },
+    ],
+  },
+  {
+    command: ['events', 'scheduled-actions', 'get'],
+    method: 'GET',
+    operationId: 'getScheduledEventAction',
+    path: '/v1/projects/{project_id}/scheduled-event-actions/{scheduled_event_action_id}',
+    requiredScopes: ['taxonomy:read'],
+    summary: 'Get a scheduled event deletion or block',
+    successStatus: 200,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'scheduled_event_action_id',
+        in: 'path',
+        required: true,
+        aliases: ['scheduled-event-action-id', 'scheduled_event_action_id'],
+        type: 'string',
+        description: 'Scheduled event action identifier.',
+      },
+    ],
+    body: [],
   },
   {
     command: ['user-properties', 'list'],
@@ -786,15 +2053,19 @@ export const CLI_OPERATIONS = [
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'cursor',
         in: 'query',
         required: false,
-        aliases: ['cursor'],
+        aliases: ['cursor', 'next-cursor', 'next_cursor'],
         type: 'string',
+        description:
+          'Opaque cursor from `pagination.next_cursor` on the previous response.\nNumeric offsets are capped by the underlying search index (10,000 results\nper query). Well-formed pagination stops before that window; requests whose\ncursor would exceed it return 400 `pagination_not_supported`.\n',
       },
       {
         name: 'limit',
@@ -802,6 +2073,7 @@ export const CLI_OPERATIONS = [
         required: false,
         aliases: ['limit'],
         type: 'integer',
+        description: 'Number of items to return. Defaults to 50, max 200.',
       },
       {
         name: 'q',
@@ -809,6 +2081,7 @@ export const CLI_OPERATIONS = [
         required: false,
         aliases: ['q', 'query'],
         type: 'string',
+        description: 'Full-text search query.',
       },
     ],
     body: [],
@@ -820,14 +2093,18 @@ export const CLI_OPERATIONS = [
     path: '/v1/projects/{project_id}/user-properties',
     requiredScopes: ['taxonomy:write'],
     summary: 'Create user property',
+    description:
+      "Creates a user property and adds it to the project's tracking plan.\nSame idempotency semantics as creating an event property.\n",
     successStatus: 201,
     parameters: [
       {
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'Idempotency-Key',
@@ -835,20 +2112,22 @@ export const CLI_OPERATIONS = [
         required: true,
         aliases: ['idempotency-key'],
         type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
       },
     ],
     body: [
       {
         name: 'property_name',
         required: true,
-        aliases: ['property', 'property-name', 'name'],
+        aliases: ['property', 'property-name', 'name', 'property_name'],
         type: 'string',
         nullable: false,
       },
       {
         name: 'display_name',
         required: false,
-        aliases: ['display-name'],
+        aliases: ['display-name', 'display_name'],
         type: 'string',
         nullable: true,
       },
@@ -862,24 +2141,29 @@ export const CLI_OPERATIONS = [
       {
         name: 'data_type',
         required: false,
-        aliases: ['data-type', 'type'],
+        aliases: ['data-type', 'type', 'data_type'],
         type: 'string',
         nullable: true,
         enum: ['string', 'number', 'boolean', 'object', 'enum', 'any'],
+        description:
+          'Logical data type of a property. `null` means untyped at the source;\nclients should treat it as `string` for ingestion.\n',
       },
       {
         name: 'is_array_type',
         required: false,
-        aliases: ['is-array'],
+        aliases: ['is-array', 'is_array_type'],
         type: 'boolean',
         nullable: false,
       },
       {
         name: 'enum_values',
         required: false,
-        aliases: ['enum-values'],
+        aliases: ['enum-values', 'enum_values'],
         type: 'array',
         nullable: false,
+        items: {
+          type: 'string',
+        },
       },
       {
         name: 'regex',
@@ -891,7 +2175,7 @@ export const CLI_OPERATIONS = [
       {
         name: 'is_hidden',
         required: false,
-        aliases: ['is-hidden'],
+        aliases: ['is-hidden', 'is_hidden'],
         type: 'boolean',
         nullable: false,
       },
@@ -901,6 +2185,9 @@ export const CLI_OPERATIONS = [
         aliases: ['classifications'],
         type: 'array',
         nullable: false,
+        items: {
+          type: 'string',
+        },
       },
     ],
   },
@@ -917,22 +2204,27 @@ export const CLI_OPERATIONS = [
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'user_property_id',
         in: 'path',
         required: true,
-        aliases: ['property', 'property-name', 'name'],
+        aliases: ['property', 'property-name', 'name', 'user_property_id'],
         type: 'string',
+        description:
+          'Public user property identifier. Equal to `property_name`. URL-encode\nwhen the property name contains spaces or special characters.\n',
       },
       {
         name: 'dry_run',
         in: 'query',
         required: false,
-        aliases: ['dry-run'],
+        aliases: ['dry-run', 'dry_run'],
         type: 'boolean',
+        description: 'Validate request without performing mutation.',
       },
       {
         name: 'Idempotency-Key',
@@ -940,6 +2232,8 @@ export const CLI_OPERATIONS = [
         required: true,
         aliases: ['idempotency-key'],
         type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
       },
     ],
     body: [],
@@ -957,15 +2251,19 @@ export const CLI_OPERATIONS = [
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'user_property_id',
         in: 'path',
         required: true,
-        aliases: ['property', 'property-name', 'name'],
+        aliases: ['property', 'property-name', 'name', 'user_property_id'],
         type: 'string',
+        description:
+          'Public user property identifier. Equal to `property_name`. URL-encode\nwhen the property name contains spaces or special characters.\n',
       },
     ],
     body: [],
@@ -977,21 +2275,27 @@ export const CLI_OPERATIONS = [
     path: '/v1/projects/{project_id}/user-properties/{user_property_id}',
     requiredScopes: ['taxonomy:write'],
     summary: 'Update user property metadata',
+    description:
+      'Updates metadata on a user property. Returns `422 not_in_schema` if the\nproperty is ingested-only. Same patch semantics as updating an event property\n(field absent = unchanged, `null` = clear, arrays replace).\n\nOnly `display_name`, `description`, `is_hidden`, and `classifications`\nare mutable via PATCH today. Type/shape fields (`data_type`,\n`is_array_type`, `enum_values`, `regex`) are settable only at creation.\n`is_official` is read-only in this API version.\n',
     successStatus: 200,
     parameters: [
       {
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'user_property_id',
         in: 'path',
         required: true,
-        aliases: ['property', 'property-name', 'name'],
+        aliases: ['property', 'property-name', 'name', 'user_property_id'],
         type: 'string',
+        description:
+          'Public user property identifier. Equal to `property_name`. URL-encode\nwhen the property name contains spaces or special characters.\n',
       },
       {
         name: 'Idempotency-Key',
@@ -999,13 +2303,15 @@ export const CLI_OPERATIONS = [
         required: true,
         aliases: ['idempotency-key'],
         type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
       },
     ],
     body: [
       {
         name: 'display_name',
         required: false,
-        aliases: ['display-name'],
+        aliases: ['display-name', 'display_name'],
         type: 'string',
         nullable: true,
       },
@@ -1019,7 +2325,7 @@ export const CLI_OPERATIONS = [
       {
         name: 'is_hidden',
         required: false,
-        aliases: ['is-hidden'],
+        aliases: ['is-hidden', 'is_hidden'],
         type: 'boolean',
         nullable: false,
       },
@@ -1029,6 +2335,9 @@ export const CLI_OPERATIONS = [
         aliases: ['classifications'],
         type: 'array',
         nullable: false,
+        items: {
+          type: 'string',
+        },
       },
     ],
   },
@@ -1039,21 +2348,27 @@ export const CLI_OPERATIONS = [
     path: '/v1/projects/{project_id}/charts',
     requiredScopes: ['analytics:read'],
     summary: 'List charts',
+    description:
+      'Returns saved charts in the project. Results are paginated with cursor-based\npagination. Chart definitions are omitted; use GET chart with\n`include_definition=true` to retrieve a read-only definition.\n\nPagination uses an opaque numeric cursor (offset into the current sorted\nsearch result set). Each list query can access at most **10,000** matching\ncharts from the search index; pages beyond that window return fewer items\nand `next_cursor: null` even when more charts may exist in the project.\nUse filters (`q`, `chart_type`) to narrow large projects.\n\nSortable fields are `updated_at` and `name`; prefix with `-` for descending.\nDefaults to `-updated_at` (most recently updated first). `created_at` is not\nsupported in this API version.\n',
     successStatus: 200,
     parameters: [
       {
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'cursor',
         in: 'query',
         required: false,
-        aliases: ['cursor'],
+        aliases: ['cursor', 'next-cursor', 'next_cursor'],
         type: 'string',
+        description:
+          'Opaque cursor from `pagination.next_cursor` on the previous response.\nNumeric offsets are capped by the underlying search index (10,000 results\nper query). Well-formed pagination stops before that window; requests whose\ncursor would exceed it return 400 `pagination_not_supported`.\n',
       },
       {
         name: 'limit',
@@ -1061,6 +2376,7 @@ export const CLI_OPERATIONS = [
         required: false,
         aliases: ['limit'],
         type: 'integer',
+        description: 'Number of items to return. Defaults to 50, max 200.',
       },
       {
         name: 'q',
@@ -1068,13 +2384,16 @@ export const CLI_OPERATIONS = [
         required: false,
         aliases: ['q', 'query'],
         type: 'string',
+        description: 'Full-text search query.',
       },
       {
         name: 'chart_type',
         in: 'query',
         required: false,
-        aliases: ['chart-type', 'type'],
+        aliases: ['chart-type', 'type', 'chart_type'],
         type: 'string',
+        description:
+          'Filter list results to a specific chart type. Use `unknown` to return charts\nwhose type is not represented by a public API value.\n',
       },
       {
         name: 'sort',
@@ -1082,6 +2401,8 @@ export const CLI_OPERATIONS = [
         required: false,
         aliases: ['sort'],
         type: 'string',
+        description:
+          'Sort field. Prefix with `-` for descending. Supported values are `updated_at` and `name`.',
       },
     ],
     body: [],
@@ -1093,28 +2414,35 @@ export const CLI_OPERATIONS = [
     path: '/v1/projects/{project_id}/charts/{chart_id}',
     requiredScopes: ['analytics:read'],
     summary: 'Get chart',
+    description:
+      'Returns chart metadata. The chart definition is omitted by default. Set\n`include_definition=true` to include a read-only definition object. The\ndefinition shape is unstable and not intended for authoring.\n',
     successStatus: 200,
     parameters: [
       {
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'chart_id',
         in: 'path',
         required: true,
-        aliases: ['chart', 'chart-id'],
+        aliases: ['chart', 'chart-id', 'chart_id'],
         type: 'string',
+        description: 'Saved chart identifier.',
       },
       {
         name: 'include_definition',
         in: 'query',
         required: false,
-        aliases: ['include-definition'],
+        aliases: ['include-definition', 'include_definition'],
         type: 'boolean',
+        description:
+          'When true, include the read-only chart definition on GET chart. The definition\nshape is unstable and not intended for authoring.\n',
       },
     ],
     body: [],
@@ -1126,28 +2454,33 @@ export const CLI_OPERATIONS = [
     path: '/v1/projects/{project_id}/charts/{chart_id}/query',
     requiredScopes: ['analytics:read'],
     summary: 'Query chart',
+    description:
+      "Computes and returns normalized results for a saved chart. v1 supports\n`event_segmentation`, `sessions`, `funnels`, and `retention` chart types;\nother chart types return `422` with `error_code: unsupported_chart_type`.\nResults reflect the authenticated caller's project access and chart\npermissions.\n\nThis POST computes a result and does not mutate state. It is therefore a\nread operation and does not require an `Idempotency-Key`.\n\nOmitting `time_range` uses the chart's saved range; if the chart has no\nsaved range, the server defaults to the last 30 days.\n\nQuery is synchronous with bounded defaults. Expensive queries may return\n`504` when exceeding the server timeout; async query jobs are planned for\na follow-up slice. Retryable responses may include retry advice where\ntheir endpoint-specific error contract provides it.\n",
     successStatus: 200,
     parameters: [
       {
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'chart_id',
         in: 'path',
         required: true,
-        aliases: ['chart', 'chart-id'],
+        aliases: ['chart', 'chart-id', 'chart_id'],
         type: 'string',
+        description: 'Saved chart identifier.',
       },
     ],
     body: [
       {
         name: 'time_range',
         required: false,
-        aliases: ['time-range'],
+        aliases: ['time-range', 'time_range'],
         type: 'object',
         nullable: false,
       },
@@ -1157,29 +2490,248 @@ export const CLI_OPERATIONS = [
         aliases: ['timezone'],
         type: 'string',
         nullable: false,
+        description: 'IANA timezone identifier (e.g. `America/New_York`).',
+        example: 'America/New_York',
       },
       {
         name: 'exclude_incomplete_datapoints',
         required: false,
-        aliases: ['exclude-incomplete-datapoints'],
+        aliases: [
+          'exclude-incomplete-datapoints',
+          'exclude_incomplete_datapoints',
+        ],
         type: 'boolean',
         nullable: false,
+        description:
+          'When true, excludes the current incomplete interval from results.\n',
       },
       {
         name: 'group_by_limit',
         required: false,
-        aliases: ['group-by-limit'],
+        aliases: ['group-by-limit', 'group_by_limit'],
         type: 'integer',
         nullable: false,
+        description: 'Maximum number of breakdown groups returned per series.',
       },
       {
         name: 'time_series_limit',
         required: false,
-        aliases: ['time-series-limit'],
+        aliases: ['time-series-limit', 'time_series_limit'],
         type: 'integer',
         nullable: false,
+        description:
+          'Maximum number of time buckets per series. `0` collapses each series to\na single scalar aggregate.\n',
       },
     ],
+  },
+  {
+    command: ['ai-context', 'get'],
+    method: 'GET',
+    operationId: 'getOrgAiContext',
+    path: '/v1/ai-context',
+    requiredScopes: ['analytics:read'],
+    summary: 'Get organization AI context',
+    description:
+      'Returns the customer-managed AI context configured for the organization in\nSettings → AI Controls. Empty string when nothing is configured.\n',
+    successStatus: 200,
+    parameters: [],
+    body: [],
+  },
+  {
+    command: ['ai-context', 'set'],
+    method: 'PUT',
+    operationId: 'setOrgAiContext',
+    path: '/v1/ai-context',
+    requiredScopes: ['analytics:write'],
+    summary: 'Set organization AI context',
+    description:
+      'Replaces the customer-managed AI context for the organization in\nSettings → AI Controls. Send `"context": ""` to clear the stored value.\nRequires an `Idempotency-Key` header on every request.\n',
+    successStatus: 200,
+    parameters: [
+      {
+        name: 'Idempotency-Key',
+        in: 'header',
+        required: true,
+        aliases: ['idempotency-key'],
+        type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
+      },
+    ],
+    body: [
+      {
+        name: 'context',
+        required: true,
+        aliases: ['context'],
+        type: 'string',
+        nullable: false,
+        allowEmptyValue: true,
+        description:
+          'Full customer-managed context to store. Replaces the existing value;\nsend an empty string to clear.\n',
+      },
+    ],
+  },
+  {
+    command: ['ai-context', 'get'],
+    method: 'GET',
+    operationId: 'getProjectAiContext',
+    path: '/v1/projects/{project_id}/ai-context',
+    requiredScopes: ['analytics:read'],
+    summary: 'Get project AI context',
+    description:
+      'Returns the customer-managed AI context configured for a project in\nSettings → AI Controls. Empty string when nothing is configured.\n',
+    successStatus: 200,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+    ],
+    body: [],
+  },
+  {
+    command: ['ai-context', 'set'],
+    method: 'PUT',
+    operationId: 'setProjectAiContext',
+    path: '/v1/projects/{project_id}/ai-context',
+    requiredScopes: ['analytics:write'],
+    summary: 'Set project AI context',
+    description:
+      'Replaces the customer-managed AI context for a project in\nSettings → AI Controls. Send `"context": ""` to clear the stored value.\nRequires an `Idempotency-Key` header on every request.\n',
+    successStatus: 200,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'Idempotency-Key',
+        in: 'header',
+        required: true,
+        aliases: ['idempotency-key'],
+        type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
+      },
+    ],
+    body: [
+      {
+        name: 'context',
+        required: true,
+        aliases: ['context'],
+        type: 'string',
+        nullable: false,
+        allowEmptyValue: true,
+        description:
+          'Full customer-managed context to store. Replaces the existing value;\nsend an empty string to clear.\n',
+      },
+    ],
+  },
+  {
+    command: ['metrics', 'list'],
+    method: 'GET',
+    operationId: 'listMetrics',
+    path: '/v1/projects/{project_id}/metrics',
+    requiredScopes: ['analytics:read'],
+    summary: 'List metrics',
+    description:
+      'Returns saved metrics in the project. Results are paginated with cursor-based\npagination. Full metric definitions are included in list responses.\n\nSortable fields are `updated_at` and `name`; prefix with `-` for descending.\nDefaults to `-updated_at` (most recently updated first).\n',
+    successStatus: 200,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'cursor',
+        in: 'query',
+        required: false,
+        aliases: ['cursor', 'next-cursor', 'next_cursor'],
+        type: 'string',
+        description:
+          'Opaque cursor from `pagination.next_cursor` on the previous response.\nNumeric offsets are capped by the underlying search index (10,000 results\nper query). Well-formed pagination stops before that window; requests whose\ncursor would exceed it return 400 `pagination_not_supported`.\n',
+      },
+      {
+        name: 'limit',
+        in: 'query',
+        required: false,
+        aliases: ['limit'],
+        type: 'integer',
+        description: 'Number of items to return. Defaults to 50, max 200.',
+      },
+      {
+        name: 'q',
+        in: 'query',
+        required: false,
+        aliases: ['q', 'query'],
+        type: 'string',
+        description: 'Full-text search query.',
+      },
+      {
+        name: 'metric_type',
+        in: 'query',
+        required: false,
+        aliases: ['metric-type', 'metric_type'],
+        type: 'string',
+        description: 'Filter list results to a specific metric type.',
+      },
+      {
+        name: 'sort',
+        in: 'query',
+        required: false,
+        aliases: ['sort'],
+        type: 'string',
+        description:
+          'Sort field. Prefix with `-` for descending. Supported values are `updated_at` and `name`.',
+      },
+    ],
+    body: [],
+  },
+  {
+    command: ['metrics', 'get'],
+    method: 'GET',
+    operationId: 'getMetric',
+    path: '/v1/projects/{project_id}/metrics/{metric_id}',
+    requiredScopes: ['analytics:read'],
+    summary: 'Get metric',
+    description:
+      'Returns the full saved metric definition including type-specific params,\nversion, and metadata.\n',
+    successStatus: 200,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'metric_id',
+        in: 'path',
+        required: true,
+        aliases: ['metric', 'metric-id', 'metric_id'],
+        type: 'string',
+        description: 'Saved metric identifier.',
+      },
+    ],
+    body: [],
   },
   {
     command: ['heatmaps', 'click-map'],
@@ -1188,61 +2740,76 @@ export const CLI_OPERATIONS = [
     path: '/v1/projects/{project_id}/heatmaps/click-map',
     requiredScopes: ['analytics:read'],
     summary: 'Query click map',
+    description:
+      "Returns click counts for one page URL, grouped by the CSS selector of the\nclicked element or by page coordinate, ranked by count. Filter by device\nviewport band and date range. Results reflect the authenticated caller's\nproject access and data access controls.\n\nThis POST computes a result and does not mutate state. It is therefore a\nread operation and does not require an `Idempotency-Key`.\n\nOmitting `time_range` uses the last 30 days in the project timezone. The\nspan of `time_range` cannot exceed 90 days.\n",
     successStatus: 200,
     parameters: [
       {
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
     ],
     body: [
       {
         name: 'page_url',
         required: true,
-        aliases: ['page-url', 'url'],
+        aliases: ['page-url', 'url', 'page_url'],
         type: 'string',
         nullable: false,
+        description:
+          'Page URL to analyze. Accepts `http` and `https` URLs; a URL without a\nscheme is treated as `https`. The query string and fragment are removed\nbefore matching, so `https://example.com/pricing?utm=x` and\n`https://example.com/pricing` are the same page.\n',
+        example: 'https://example.com/pricing',
       },
       {
         name: 'url_match',
         required: false,
-        aliases: ['url-match', 'match'],
+        aliases: ['url-match', 'match', 'url_match'],
         type: 'string',
         nullable: false,
         enum: ['is', 'contains', 'has_prefix', 'glob'],
+        description:
+          'How `page_url` is matched against the page URL recorded on each event.\n`is` matches the exact URL, `contains` matches any URL containing it,\n`has_prefix` matches URLs starting with it, and `glob` treats `*` as a\nwildcard.\n',
       },
       {
         name: 'device_type',
         required: false,
-        aliases: ['device-type', 'device'],
+        aliases: ['device-type', 'device', 'device_type'],
         type: 'string',
         nullable: false,
         enum: ['desktop', 'laptop', 'tablet', 'mobile', 'custom'],
+        description:
+          'Viewport band to include, matching the device selector in the product:\n`desktop` is at least 1440 px wide, `laptop` is 900 to 1440 px, `tablet`\nis 500 to 900 px, `mobile` is at most 500 px. Use `custom` with\n`viewport_width` to match one exact width.\n',
       },
       {
         name: 'viewport_width',
         required: false,
-        aliases: ['viewport-width'],
+        aliases: ['viewport-width', 'viewport_width'],
         type: 'integer',
         nullable: false,
+        description:
+          'Exact viewport width in pixels. Required when `device_type` is `custom`\nand not accepted otherwise.\n',
       },
       {
         name: 'time_range',
         required: false,
-        aliases: ['time-range'],
+        aliases: ['time-range', 'time_range'],
         type: 'object',
         nullable: false,
       },
       {
         name: 'group_by',
         required: false,
-        aliases: ['group-by'],
+        aliases: ['group-by', 'group_by'],
         type: 'string',
         nullable: false,
         enum: ['selector', 'pixel'],
+        description:
+          '`selector` groups clicks by the CSS selector of the clicked element;\n`pixel` groups them by page coordinate.\n',
       },
       {
         name: 'metric',
@@ -1251,6 +2818,8 @@ export const CLI_OPERATIONS = [
         type: 'string',
         nullable: false,
         enum: ['totals', 'uniques'],
+        description:
+          '`totals` counts every click; `uniques` counts distinct users who\nclicked.\n',
       },
       {
         name: 'limit',
@@ -1258,6 +2827,8 @@ export const CLI_OPERATIONS = [
         aliases: ['limit'],
         type: 'integer',
         nullable: false,
+        description:
+          'Maximum number of rows returned after ranking by `count`.',
       },
     ],
   },
@@ -1268,51 +2839,64 @@ export const CLI_OPERATIONS = [
     path: '/v1/projects/{project_id}/heatmaps/scroll-map',
     requiredScopes: ['analytics:read'],
     summary: 'Query scroll map',
+    description:
+      "Returns the scroll-depth distribution for one page URL as a cumulative\nhistogram from the top of the page, plus the average fold and the deepest\nscroll observed. Filter by device viewport band and date range. Results\nreflect the authenticated caller's project access and data access\ncontrols.\n\nThis POST computes a result and does not mutate state. It is therefore a\nread operation and does not require an `Idempotency-Key`.\n\nOmitting `time_range` uses the last 30 days in the project timezone. The\nspan of `time_range` cannot exceed 90 days.\n",
     successStatus: 200,
     parameters: [
       {
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
     ],
     body: [
       {
         name: 'page_url',
         required: true,
-        aliases: ['page-url', 'url'],
+        aliases: ['page-url', 'url', 'page_url'],
         type: 'string',
         nullable: false,
+        description:
+          'Page URL to analyze. Accepts `http` and `https` URLs; a URL without a\nscheme is treated as `https`. The query string and fragment are removed\nbefore matching, so `https://example.com/pricing?utm=x` and\n`https://example.com/pricing` are the same page.\n',
+        example: 'https://example.com/pricing',
       },
       {
         name: 'url_match',
         required: false,
-        aliases: ['url-match', 'match'],
+        aliases: ['url-match', 'match', 'url_match'],
         type: 'string',
         nullable: false,
         enum: ['is', 'contains', 'has_prefix', 'glob'],
+        description:
+          'How `page_url` is matched against the page URL recorded on each event.\n`is` matches the exact URL, `contains` matches any URL containing it,\n`has_prefix` matches URLs starting with it, and `glob` treats `*` as a\nwildcard.\n',
       },
       {
         name: 'device_type',
         required: false,
-        aliases: ['device-type', 'device'],
+        aliases: ['device-type', 'device', 'device_type'],
         type: 'string',
         nullable: false,
         enum: ['desktop', 'laptop', 'tablet', 'mobile', 'custom'],
+        description:
+          'Viewport band to include, matching the device selector in the product:\n`desktop` is at least 1440 px wide, `laptop` is 900 to 1440 px, `tablet`\nis 500 to 900 px, `mobile` is at most 500 px. Use `custom` with\n`viewport_width` to match one exact width.\n',
       },
       {
         name: 'viewport_width',
         required: false,
-        aliases: ['viewport-width'],
+        aliases: ['viewport-width', 'viewport_width'],
         type: 'integer',
         nullable: false,
+        description:
+          'Exact viewport width in pixels. Required when `device_type` is `custom`\nand not accepted otherwise.\n',
       },
       {
         name: 'time_range',
         required: false,
-        aliases: ['time-range'],
+        aliases: ['time-range', 'time_range'],
         type: 'object',
         nullable: false,
       },
@@ -1325,36 +2909,45 @@ export const CLI_OPERATIONS = [
     path: '/v1/projects/{project_id}/zoning/zone-metrics',
     requiredScopes: ['analytics:read'],
     summary: 'Query zone metrics',
+    description:
+      "Returns one metric for every zone on a page URL, ranked by value. A zone\nis identified by the CSS selector of its element. Results reflect the\nauthenticated caller's project access and data access controls.\n\nThis POST computes a result and does not mutate state. It is therefore a\nread operation and does not require an `Idempotency-Key`.\n\nOmitting `time_range` uses the last 30 days in the project timezone. The\nspan of `time_range` cannot exceed 90 days.\n",
     successStatus: 200,
     parameters: [
       {
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
     ],
     body: [
       {
         name: 'page_url',
         required: true,
-        aliases: ['page-url', 'url'],
+        aliases: ['page-url', 'url', 'page_url'],
         type: 'string',
         nullable: false,
+        description:
+          'Page URL to analyze. Accepts `http` and `https` URLs; a URL without a\nscheme is treated as `https`. The query string and fragment are removed\nbefore matching, so `https://example.com/pricing?utm=x` and\n`https://example.com/pricing` are the same page.\n',
+        example: 'https://example.com/pricing',
       },
       {
         name: 'url_match',
         required: false,
-        aliases: ['url-match', 'match'],
+        aliases: ['url-match', 'match', 'url_match'],
         type: 'string',
         nullable: false,
         enum: ['is', 'contains'],
+        description:
+          'How `page_url` is matched against the page URL recorded on each event.\n`is` matches the exact URL; `contains` matches any URL containing it.\n',
       },
       {
         name: 'time_range',
         required: false,
-        aliases: ['time-range'],
+        aliases: ['time-range', 'time_range'],
         type: 'object',
         nullable: false,
       },
@@ -1376,13 +2969,21 @@ export const CLI_OPERATIONS = [
           'attractiveness_rate',
           'revenue_per_click',
         ],
+        description:
+          "Metric computed per zone. Rates are fractions (`0.18` is 18%).\n\n- `click_rate_pageview`: page views with a click in the zone, divided by page views.\n- `click_rate_session`: sessions with a click in the zone, divided by sessions.\n- `rage_click_rate_pageview`: page views with a rage click in the zone, divided by page views.\n- `rage_click_rate_session`: sessions with a rage click in the zone, divided by sessions.\n- `click_distribution`: clicks in the zone, divided by all clicks on the page.\n- `click_recurrence`: clicks in the zone, divided by page views. Can exceed 1.\n- `rage_click_recurrence`: rage clicks in the zone, divided by page views. Can exceed 1.\n- `exposure_rate`: page views where the zone was visible, divided by page views.\n- `attractiveness_rate`: page views where the zone was visible and clicked, divided by page views where it was visible. Can exceed 1.\n- `revenue_per_click`: revenue attributed to the zone, divided by sessions that clicked it, in the project's revenue unit.\n",
       },
       {
         name: 'zone_ids',
         required: false,
-        aliases: ['zone-ids', 'zones'],
+        aliases: ['zone-ids', 'zones', 'zone_ids'],
         type: 'array',
         nullable: false,
+        description:
+          'Restrict the result to these zones. A zone id is the CSS selector of\nthe element, as returned in `zones[].zone_id`. Omit to rank every zone\non the page.\n',
+        items: {
+          type: 'string',
+          minLength: 1,
+        },
       },
       {
         name: 'limit',
@@ -1390,6 +2991,8 @@ export const CLI_OPERATIONS = [
         aliases: ['limit'],
         type: 'integer',
         nullable: false,
+        description:
+          'Maximum number of zones returned after ranking by `value`.',
       },
     ],
   },
@@ -1406,15 +3009,19 @@ export const CLI_OPERATIONS = [
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'cursor',
         in: 'query',
         required: false,
-        aliases: ['cursor'],
+        aliases: ['cursor', 'next-cursor', 'next_cursor'],
         type: 'string',
+        description:
+          'Opaque cursor from `pagination.next_cursor` on the previous response.\nNumeric offsets are capped by the underlying search index (10,000 results\nper query). Well-formed pagination stops before that window; requests whose\ncursor would exceed it return 400 `pagination_not_supported`.\n',
       },
       {
         name: 'limit',
@@ -1422,6 +3029,16 @@ export const CLI_OPERATIONS = [
         required: false,
         aliases: ['limit'],
         type: 'integer',
+        description: 'Number of items to return. Defaults to 50, max 200.',
+      },
+      {
+        name: 'key',
+        in: 'query',
+        required: false,
+        aliases: ['key'],
+        type: 'string',
+        description:
+          'Filter this list by an exact flag key within the project. Returns the standard list response, or an empty list when no active flag matches. Get, update, and archive require the returned numeric id; those operations do not accept a flag key or resolve one automatically.',
       },
     ],
     body: [],
@@ -1439,8 +3056,10 @@ export const CLI_OPERATIONS = [
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'Idempotency-Key',
@@ -1448,6 +3067,8 @@ export const CLI_OPERATIONS = [
         required: true,
         aliases: ['idempotency-key'],
         type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
       },
     ],
     body: [
@@ -1457,6 +3078,8 @@ export const CLI_OPERATIONS = [
         aliases: ['key'],
         type: 'string',
         nullable: false,
+        description:
+          'Lowercase letters, numbers, hyphens, and underscores only.',
       },
       {
         name: 'name',
@@ -1475,7 +3098,7 @@ export const CLI_OPERATIONS = [
       {
         name: 'evaluation_mode',
         required: false,
-        aliases: ['evaluation-mode'],
+        aliases: ['evaluation-mode', 'evaluation_mode'],
         type: 'string',
         nullable: false,
         enum: ['local', 'remote'],
@@ -1483,7 +3106,7 @@ export const CLI_OPERATIONS = [
       {
         name: 'bucketing_key',
         required: false,
-        aliases: ['bucketing-key'],
+        aliases: ['bucketing-key', 'bucketing_key'],
         type: 'string',
         nullable: false,
       },
@@ -1493,27 +3116,52 @@ export const CLI_OPERATIONS = [
         aliases: ['variants'],
         type: 'array',
         nullable: false,
+        items: {
+          type: 'object',
+          required: ['key'],
+          properties: {
+            key: {
+              type: 'string',
+              description: 'Stable variant key. The value `off` is reserved.',
+              pattern: '^[A-Za-z0-9_-]+$',
+            },
+            name: {
+              type: ['string', 'null'],
+            },
+            description: {
+              type: ['string', 'null'],
+            },
+            payload: {
+              description: 'Optional JSON payload returned by evaluation.',
+            },
+          },
+        },
       },
       {
         name: 'deployment_ids',
         required: false,
-        aliases: ['deployment-ids'],
+        aliases: ['deployment-ids', 'deployment_ids'],
         type: 'array',
         nullable: false,
+        items: {
+          type: 'string',
+        },
       },
       {
         name: 'rollout_percentage',
         required: false,
-        aliases: ['rollout-percentage'],
+        aliases: ['rollout-percentage', 'rollout_percentage'],
         type: 'integer',
         nullable: false,
       },
       {
         name: 'rollout_weights',
         required: false,
-        aliases: ['rollout-weights'],
+        aliases: ['rollout-weights', 'rollout_weights'],
         type: 'object',
         nullable: false,
+        description:
+          'Variant-keyed rollout weights. Values may be normalized to sum to 100 (percentages) or expressed as unnormalized relative weights (for example `{ "control": 1, "treatment": 1 }` for an even split). Weights are non-negative and may be fractional.',
       },
       {
         name: 'testers',
@@ -1521,13 +3169,113 @@ export const CLI_OPERATIONS = [
         aliases: ['testers'],
         type: 'array',
         nullable: false,
+        items: {
+          type: 'object',
+          required: ['variant_key', 'values'],
+          properties: {
+            variant_key: {
+              type: 'string',
+            },
+            values: {
+              type: 'array',
+              description:
+                'User IDs, device IDs, or cohort identifiers included in this variant. At most 2000 entries per variant (the limit is 10 when the entries are cohort identifiers).',
+              items: {
+                type: 'string',
+              },
+            },
+          },
+        },
       },
       {
         name: 'target_segments',
         required: false,
-        aliases: ['target-segments'],
+        aliases: ['target-segments', 'target_segments'],
         type: 'array',
         nullable: false,
+        items: {
+          type: 'object',
+          required: ['percentage', 'rollout_weights'],
+          properties: {
+            name: {
+              type: ['string', 'null'],
+            },
+            conditions: {
+              type: 'array',
+              description:
+                'Omitted (or empty) for the catch-all "all other users" segment.',
+              items: {
+                type: 'object',
+                required: ['prop', 'op', 'type', 'values'],
+                properties: {
+                  group_type: {
+                    type: ['string', 'null'],
+                  },
+                  prop: {
+                    type: 'string',
+                    description:
+                      'Property name or cohort identifier being targeted.',
+                    minLength: 1,
+                  },
+                  prop_type: {
+                    type: ['string', 'null'],
+                    description:
+                      'Namespace of the targeted property, for example `user`, `event`, or `group`. Omitted for conditions that target a cohort rather than a property.',
+                  },
+                  op: {
+                    type: 'string',
+                    description:
+                      'Targeting operator applied to the property values.',
+                    enum: [
+                      'is',
+                      'is not',
+                      'contains',
+                      'does not contain',
+                      'less',
+                      'less or equal',
+                      'greater',
+                      'greater or equal',
+                      'set is',
+                      'set is not',
+                      'set contains',
+                      'set does not contain',
+                      'glob match',
+                      'glob does not match',
+                    ],
+                  },
+                  type: {
+                    type: 'string',
+                    description:
+                      'Condition type, for example `property` or `cohort`.',
+                  },
+                  values: {
+                    type: 'array',
+                    description:
+                      'At least one value to match against. Conditions with no values are rejected.',
+                    minItems: 1,
+                    items: {
+                      type: 'string',
+                    },
+                  },
+                },
+              },
+            },
+            percentage: {
+              type: 'integer',
+              description: 'Segment rollout percentage.',
+              minimum: 0,
+              maximum: 100,
+            },
+            rollout_weights: {
+              type: 'object',
+              description:
+                'Variant-keyed rollout weights. Values may be normalized to sum to 100 (percentages) or expressed as unnormalized relative weights (for example `{ "control": 1, "treatment": 1 }` for an even split). Weights are non-negative and may be fractional.',
+            },
+            bucketing_key: {
+              type: ['string', 'null'],
+            },
+          },
+        },
       },
     ],
   },
@@ -1544,22 +3292,27 @@ export const CLI_OPERATIONS = [
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'flag_id',
         in: 'path',
         required: true,
-        aliases: ['flag', 'flag-id', 'key'],
+        aliases: ['flag', 'flag-id', 'key', 'flag_id'],
         type: 'string',
+        description:
+          'Numeric feature flag ID required by get, update, and archive. A flag key is not accepted or resolved automatically. Find the ID with list flags filtered by the key query parameter.',
       },
       {
         name: 'dry_run',
         in: 'query',
         required: false,
-        aliases: ['dry-run'],
+        aliases: ['dry-run', 'dry_run'],
         type: 'boolean',
+        description: 'Validate request without performing mutation.',
       },
       {
         name: 'Idempotency-Key',
@@ -1567,6 +3320,8 @@ export const CLI_OPERATIONS = [
         required: true,
         aliases: ['idempotency-key'],
         type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
       },
     ],
     body: [],
@@ -1584,15 +3339,19 @@ export const CLI_OPERATIONS = [
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'flag_id',
         in: 'path',
         required: true,
-        aliases: ['flag', 'flag-id', 'key'],
+        aliases: ['flag', 'flag-id', 'key', 'flag_id'],
         type: 'string',
+        description:
+          'Numeric feature flag ID required by get, update, and archive. A flag key is not accepted or resolved automatically. Find the ID with list flags filtered by the key query parameter.',
       },
     ],
     body: [],
@@ -1604,21 +3363,27 @@ export const CLI_OPERATIONS = [
     path: '/v1/projects/{project_id}/flags/{flag_id}',
     requiredScopes: ['flags:write'],
     summary: 'Update feature flag',
+    description:
+      'Updates feature flag metadata and rollout settings. Variant, tester, deployment, and link mutations will be exposed through dedicated subresources in a later slice.',
     successStatus: 200,
     parameters: [
       {
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'flag_id',
         in: 'path',
         required: true,
-        aliases: ['flag', 'flag-id', 'key'],
+        aliases: ['flag', 'flag-id', 'key', 'flag_id'],
         type: 'string',
+        description:
+          'Numeric feature flag ID required by get, update, and archive. A flag key is not accepted or resolved automatically. Find the ID with list flags filtered by the key query parameter.',
       },
       {
         name: 'Idempotency-Key',
@@ -1626,6 +3391,8 @@ export const CLI_OPERATIONS = [
         required: true,
         aliases: ['idempotency-key'],
         type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
       },
     ],
     body: [
@@ -1653,7 +3420,7 @@ export const CLI_OPERATIONS = [
       {
         name: 'evaluation_mode',
         required: false,
-        aliases: ['evaluation-mode'],
+        aliases: ['evaluation-mode', 'evaluation_mode'],
         type: 'string',
         nullable: false,
         enum: ['local', 'remote'],
@@ -1661,14 +3428,14 @@ export const CLI_OPERATIONS = [
       {
         name: 'bucketing_key',
         required: false,
-        aliases: ['bucketing-key'],
+        aliases: ['bucketing-key', 'bucketing_key'],
         type: 'string',
         nullable: false,
       },
       {
         name: 'rollout_percentage',
         required: false,
-        aliases: ['rollout-percentage'],
+        aliases: ['rollout-percentage', 'rollout_percentage'],
         type: 'integer',
         nullable: false,
       },
@@ -1678,6 +3445,9479 @@ export const CLI_OPERATIONS = [
         aliases: ['tags'],
         type: 'array',
         nullable: false,
+        items: {
+          type: 'string',
+        },
+      },
+    ],
+  },
+  {
+    command: ['guides', 'list'],
+    method: 'GET',
+    operationId: 'listGuides',
+    path: '/v1/projects/{project_id}/guides',
+    requiredScopes: ['guides:read'],
+    summary: 'List guides',
+    description:
+      'Returns guides in the project. Results use the standard\nDeveloper API list envelope with cursor pagination (`cursor`, `limit`).\n\nFull-text search (`q`) and custom sort orders are not supported yet.\n',
+    successStatus: 200,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'cursor',
+        in: 'query',
+        required: false,
+        aliases: ['cursor', 'next-cursor', 'next_cursor'],
+        type: 'string',
+        description:
+          'Opaque cursor from `pagination.next_cursor` on the previous response.\nNumeric offsets are capped by the underlying search index (10,000 results\nper query). Well-formed pagination stops before that window; requests whose\ncursor would exceed it return 400 `pagination_not_supported`.\n',
+      },
+      {
+        name: 'limit',
+        in: 'query',
+        required: false,
+        aliases: ['limit'],
+        type: 'integer',
+        description: 'Number of items to return. Defaults to 50, max 200.',
+      },
+      {
+        name: 'platform',
+        in: 'query',
+        required: false,
+        aliases: ['platform'],
+        type: 'string',
+      },
+      {
+        name: 'created_after',
+        in: 'query',
+        required: false,
+        aliases: ['created-after', 'created_after'],
+        type: 'string',
+      },
+      {
+        name: 'created_before',
+        in: 'query',
+        required: false,
+        aliases: ['created-before', 'created_before'],
+        type: 'string',
+      },
+      {
+        name: 'created_by',
+        in: 'query',
+        required: false,
+        aliases: ['created-by', 'created_by'],
+        type: 'string',
+        description: 'Filter by creator email or login id (exact match).',
+      },
+      {
+        name: 'include_archived',
+        in: 'query',
+        required: false,
+        aliases: ['include-archived', 'include_archived'],
+        type: 'boolean',
+      },
+    ],
+    body: [],
+  },
+  {
+    command: ['guides', 'create'],
+    method: 'POST',
+    operationId: 'createGuide',
+    path: '/v1/projects/{project_id}/guides',
+    requiredScopes: ['guides:write'],
+    summary: 'Create guide',
+    description:
+      'Creates an unpublished draft guide. Publish, schedule, and test\ninstrumentation are not available via API in v1. At most one content\nvariant is accepted on create; the `control` key is reserved.\n',
+    successStatus: 201,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'Idempotency-Key',
+        in: 'header',
+        required: true,
+        aliases: ['idempotency-key'],
+        type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
+      },
+    ],
+    body: [
+      {
+        name: 'title',
+        required: true,
+        aliases: ['title'],
+        type: 'string',
+        nullable: false,
+      },
+      {
+        name: 'description',
+        required: false,
+        aliases: ['description'],
+        type: 'string',
+        nullable: true,
+      },
+      {
+        name: 'platform',
+        required: false,
+        aliases: ['platform'],
+        type: 'string',
+        nullable: false,
+        enum: ['web', 'ios', 'android', 'react-native', 'desktop', 'flutter'],
+        description:
+          'Target platform. Guides and surveys without an explicit platform are\nreturned as `web`.\n',
+      },
+      {
+        name: 'priority',
+        required: false,
+        aliases: ['priority'],
+        type: 'integer',
+        nullable: false,
+      },
+      {
+        name: 'variants',
+        required: false,
+        aliases: ['variants'],
+        type: 'array',
+        nullable: false,
+        items: {
+          type: 'object',
+          description:
+            "Variant payload on create/update. `id` is optional — omit for new variants;\ninclude when updating an existing variant row. A negative `id` is a variant\nadded to a published guide or survey's draft that has not been published yet.\n`variant` key is required. Create doesn't take translations: create the\nguide or survey, then send `translations` with an update.\n",
+          required: ['variant'],
+          properties: {
+            id: {
+              type: 'string',
+            },
+            variant: {
+              type: 'string',
+              description:
+                "Variant key within the nudge: lowercase letters, digits, `-` and `_`.\nKeys must be unique. `off` is reserved, and `control` can't be given to\na new variant.\n",
+              pattern: '^[a-z0-9_-]+$',
+            },
+            display_title: {
+              type: 'string',
+              description:
+                'Variant title. Omit it to leave it unchanged; `null` is rejected.',
+            },
+            display_description: {
+              type: ['string', 'null'],
+            },
+            snooze_label: {
+              type: 'string',
+              description:
+                'Snooze button label for this variant. Omit it to leave it unchanged; `null` is rejected.',
+              maxLength: 255,
+            },
+            done_label: {
+              type: 'string',
+              description:
+                "Label of the last step's button. Omit it to leave it unchanged; `null` is rejected.",
+              maxLength: 255,
+            },
+            steps: {
+              type: 'array',
+              minItems: 1,
+              items: {
+                type: 'object',
+                description:
+                  "Step payload on create/update. `id` is optional — omit for new steps; include\nwhen updating an existing step row. A negative `id` is a step added to a\npublished guide or survey's draft that has not been published yet.\n",
+                properties: {
+                  id: {
+                    type: 'string',
+                  },
+                  title: {
+                    type: 'string',
+                    description:
+                      'Step title. Omit it to leave it unchanged; `null` is rejected.',
+                    maxLength: 255,
+                  },
+                  form_factor: {
+                    description:
+                      "Step layout. `type` selects it. Every form factor also accepts\n`zIndexOverride` (number or null) and `textAnimation` (`typewriter`).\nModal, popover, pin, tooltip, and card accept the step layout keys\n`layout`, `mediaPosition`, `contentAlignment`, `titleAlignment`, and\n`footerLayout`; banner and checklist accept a narrower set. Tooltips and cards can't be snoozed.\n",
+                    oneOf: [
+                      {
+                        type: 'object',
+                        required: ['type'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'modal',
+                          },
+                          position: {
+                            type: 'string',
+                            description:
+                              'Where a modal or popover sits in the viewport.',
+                            enum: [
+                              'top-left',
+                              'top-center',
+                              'top-right',
+                              'bottom-left',
+                              'bottom-center',
+                              'bottom-right',
+                              'left-center',
+                              'right-center',
+                              'center',
+                            ],
+                          },
+                          canClickOutsideToClose: {
+                            type: 'boolean',
+                          },
+                          fullWidthModal: {
+                            type: 'boolean',
+                          },
+                          layout: {
+                            type: 'string',
+                            description:
+                              'Arrangement of media and text in the step.',
+                            enum: [
+                              'classic',
+                              'vertical',
+                              'showcase',
+                              'horizontal',
+                            ],
+                          },
+                          mediaPosition: {
+                            type: 'string',
+                            description:
+                              'Media side for the `horizontal` layout.',
+                            enum: ['left', 'right'],
+                          },
+                          contentAlignment: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                          titleAlignment: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                          footerLayout: {
+                            type: 'string',
+                            description: "Arrangement of the step's buttons.",
+                            enum: ['classic', 'split', 'centered', 'stacked'],
+                          },
+                        },
+                      },
+                      {
+                        type: 'object',
+                        required: ['type', 'position'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'popover',
+                          },
+                          position: {
+                            type: 'string',
+                            description:
+                              'Where a modal or popover sits in the viewport.',
+                            enum: [
+                              'top-left',
+                              'top-center',
+                              'top-right',
+                              'bottom-left',
+                              'bottom-center',
+                              'bottom-right',
+                              'left-center',
+                              'right-center',
+                              'center',
+                            ],
+                          },
+                          layout: {
+                            type: 'string',
+                            description:
+                              'Arrangement of media and text in the step.',
+                            enum: [
+                              'classic',
+                              'vertical',
+                              'showcase',
+                              'horizontal',
+                            ],
+                          },
+                          mediaPosition: {
+                            type: 'string',
+                            description:
+                              'Media side for the `horizontal` layout.',
+                            enum: ['left', 'right'],
+                          },
+                          contentAlignment: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                          titleAlignment: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                          footerLayout: {
+                            type: 'string',
+                            description: "Arrangement of the step's buttons.",
+                            enum: ['classic', 'split', 'centered', 'stacked'],
+                          },
+                        },
+                      },
+                      {
+                        type: 'object',
+                        required: ['type', 'position', 'placement', 'sticky'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'banner',
+                          },
+                          position: {
+                            type: 'string',
+                            enum: ['top', 'bottom'],
+                          },
+                          placement: {
+                            type: 'string',
+                            enum: ['default', 'overlay'],
+                          },
+                          sticky: {
+                            type: 'boolean',
+                            description:
+                              'Keep the banner on screen while the page scrolls.',
+                          },
+                          layout: {
+                            type: 'string',
+                            enum: ['classic', 'vertical'],
+                          },
+                          footerLayout: {
+                            type: 'string',
+                            const: 'classic',
+                          },
+                          contentAlignment: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                          titleAlignment: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                        },
+                      },
+                      {
+                        type: 'object',
+                        required: ['type', 'anchor'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'pin',
+                          },
+                          anchor: {
+                            type: 'string',
+                            description: 'CSS selector the pin attaches to.',
+                          },
+                          anchorSelector: {
+                            type: 'object',
+                            description:
+                              'Richer element match used alongside `anchor`.',
+                            required: ['selector', 'text', 'tag', 'attributes'],
+                            properties: {
+                              selector: {
+                                type: 'string',
+                              },
+                              text: {
+                                type: 'string',
+                                description: 'Visible text of the element.',
+                              },
+                              tag: {
+                                type: 'string',
+                                description: 'HTML tag name.',
+                              },
+                              attributes: {
+                                type: 'object',
+                              },
+                              strategy: {
+                                type: 'string',
+                                enum: ['strict', 'fallback', 'selector_only'],
+                              },
+                            },
+                          },
+                          position: {
+                            type: 'string',
+                            enum: ['auto', 'top', 'bottom', 'left', 'right'],
+                          },
+                          alignment: {
+                            type: 'string',
+                            enum: ['center', 'top', 'bottom', 'left', 'right'],
+                          },
+                          offset: {
+                            type: 'object',
+                            description: 'Both `x` and `y` are required.',
+                            required: ['x', 'y'],
+                            properties: {
+                              x: {
+                                type: 'string',
+                                description: 'CSS length, for example `0px`.',
+                              },
+                              y: {
+                                type: 'string',
+                                description: 'CSS length, for example `0px`.',
+                              },
+                            },
+                          },
+                          pointer: {
+                            type: 'object',
+                            required: ['type'],
+                            properties: {
+                              type: {
+                                type: 'string',
+                                enum: ['beacon', 'arrow'],
+                              },
+                            },
+                          },
+                          isOpenByDefault: {
+                            type: 'boolean',
+                          },
+                          openOnHover: {
+                            type: 'boolean',
+                          },
+                          isShowingMask: {
+                            type: 'boolean',
+                            description: 'Dim the rest of the page.',
+                          },
+                          canClickOutsideToClose: {
+                            type: 'boolean',
+                          },
+                          advanceTrigger: {
+                            type: 'string',
+                            description:
+                              'CSS selector whose click advances to the next step.',
+                          },
+                          disableAutoAdvanceOnClick: {
+                            type: 'boolean',
+                          },
+                          skipIfNotFound: {
+                            type: 'boolean',
+                            description:
+                              'Skip the step when the anchor is missing.',
+                          },
+                        },
+                      },
+                      {
+                        type: 'object',
+                        required: ['type', 'anchor', 'showOn', 'marker'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'tooltip',
+                          },
+                          anchor: {
+                            type: 'string',
+                            description:
+                              'CSS selector the tooltip attaches to.',
+                          },
+                          showOn: {
+                            type: 'string',
+                            enum: ['hover', 'click'],
+                          },
+                          marker: {
+                            description:
+                              'The marker users hover or click to open the tooltip. Every marker type\nalso accepts `width` (number) and `elementIsMarker` (boolean).\n',
+                            oneOf: [
+                              {
+                                type: 'object',
+                                required: ['type', 'positioning'],
+                                properties: {
+                                  type: {
+                                    type: 'string',
+                                    const: 'beacon',
+                                  },
+                                  positioning: {
+                                    type: 'object',
+                                    required: ['position', 'offset'],
+                                    properties: {
+                                      position: {
+                                        type: 'string',
+                                        enum: [
+                                          'left',
+                                          'right',
+                                          'inline_left',
+                                          'inline_right',
+                                        ],
+                                      },
+                                      offset: {
+                                        type: 'object',
+                                        description:
+                                          'Both `x` and `y` are required.',
+                                        required: ['x', 'y'],
+                                        properties: {
+                                          x: {
+                                            type: 'string',
+                                            description:
+                                              'CSS length, for example `0px`.',
+                                          },
+                                          y: {
+                                            type: 'string',
+                                            description:
+                                              'CSS length, for example `0px`.',
+                                          },
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              },
+                              {
+                                type: 'object',
+                                required: ['type', 'icon', 'positioning'],
+                                properties: {
+                                  type: {
+                                    type: 'string',
+                                    const: 'icon',
+                                  },
+                                  icon: {
+                                    type: 'string',
+                                    enum: [
+                                      'helpCircle',
+                                      'helpSquare',
+                                      'infoCircle',
+                                      'bookClosed',
+                                      'lightBulb',
+                                      'lightning',
+                                    ],
+                                  },
+                                  positioning: {
+                                    type: 'object',
+                                    required: ['position', 'offset'],
+                                    properties: {
+                                      position: {
+                                        type: 'string',
+                                        enum: [
+                                          'left',
+                                          'right',
+                                          'inline_left',
+                                          'inline_right',
+                                        ],
+                                      },
+                                      offset: {
+                                        type: 'object',
+                                        description:
+                                          'Both `x` and `y` are required.',
+                                        required: ['x', 'y'],
+                                        properties: {
+                                          x: {
+                                            type: 'string',
+                                            description:
+                                              'CSS length, for example `0px`.',
+                                          },
+                                          y: {
+                                            type: 'string',
+                                            description:
+                                              'CSS length, for example `0px`.',
+                                          },
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              },
+                              {
+                                type: 'object',
+                                required: ['type', 'source', 'positioning'],
+                                properties: {
+                                  type: {
+                                    type: 'string',
+                                    const: 'image',
+                                  },
+                                  source: {
+                                    type: 'string',
+                                    description: 'Image URL.',
+                                  },
+                                  positioning: {
+                                    type: 'object',
+                                    required: ['position', 'offset'],
+                                    properties: {
+                                      position: {
+                                        type: 'string',
+                                        enum: [
+                                          'left',
+                                          'right',
+                                          'inline_left',
+                                          'inline_right',
+                                        ],
+                                      },
+                                      offset: {
+                                        type: 'object',
+                                        description:
+                                          'Both `x` and `y` are required.',
+                                        required: ['x', 'y'],
+                                        properties: {
+                                          x: {
+                                            type: 'string',
+                                            description:
+                                              'CSS length, for example `0px`.',
+                                          },
+                                          y: {
+                                            type: 'string',
+                                            description:
+                                              'CSS length, for example `0px`.',
+                                          },
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              },
+                            ],
+                          },
+                          anchorSelector: {
+                            type: 'object',
+                            description:
+                              'Richer element match used alongside `anchor`.',
+                            required: ['selector', 'text', 'tag', 'attributes'],
+                            properties: {
+                              selector: {
+                                type: 'string',
+                              },
+                              text: {
+                                type: 'string',
+                                description: 'Visible text of the element.',
+                              },
+                              tag: {
+                                type: 'string',
+                                description: 'HTML tag name.',
+                              },
+                              attributes: {
+                                type: 'object',
+                              },
+                              strategy: {
+                                type: 'string',
+                                enum: ['strict', 'fallback', 'selector_only'],
+                              },
+                            },
+                          },
+                          pointer: {
+                            type: 'object',
+                            required: ['type'],
+                            properties: {
+                              type: {
+                                type: 'string',
+                                enum: ['arrow', 'none'],
+                              },
+                            },
+                          },
+                        },
+                      },
+                      {
+                        type: 'object',
+                        required: ['type', 'anchor', 'position'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'card',
+                          },
+                          anchor: {
+                            type: 'string',
+                            description: 'CSS selector the card attaches to.',
+                          },
+                          position: {
+                            type: 'string',
+                            enum: [
+                              'prepend',
+                              'append',
+                              'replace',
+                              'before',
+                              'after',
+                            ],
+                          },
+                          anchorSelector: {
+                            type: 'object',
+                            description:
+                              'Richer element match used alongside `anchor`.',
+                            required: ['selector', 'text', 'tag', 'attributes'],
+                            properties: {
+                              selector: {
+                                type: 'string',
+                              },
+                              text: {
+                                type: 'string',
+                                description: 'Visible text of the element.',
+                              },
+                              tag: {
+                                type: 'string',
+                                description: 'HTML tag name.',
+                              },
+                              attributes: {
+                                type: 'object',
+                              },
+                              strategy: {
+                                type: 'string',
+                                enum: ['strict', 'fallback', 'selector_only'],
+                              },
+                            },
+                          },
+                          alignment: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                          cardWidth: {
+                            type: 'object',
+                            required: ['type'],
+                            properties: {
+                              type: {
+                                type: 'string',
+                                enum: ['auto', 'fixed', 'full'],
+                              },
+                              value: {
+                                type: 'number',
+                                description: 'Pixels, used with `fixed`.',
+                              },
+                            },
+                          },
+                          cardHeight: {
+                            type: 'object',
+                            required: ['type'],
+                            properties: {
+                              type: {
+                                type: 'string',
+                                enum: ['auto', 'fixed', 'full'],
+                              },
+                              value: {
+                                type: 'number',
+                                description: 'Pixels, used with `fixed`.',
+                              },
+                            },
+                          },
+                          cardMargin: {
+                            type: 'object',
+                            required: ['top', 'right', 'bottom', 'left'],
+                            properties: {
+                              top: {
+                                type: 'number',
+                              },
+                              right: {
+                                type: 'number',
+                              },
+                              bottom: {
+                                type: 'number',
+                              },
+                              left: {
+                                type: 'number',
+                              },
+                            },
+                          },
+                        },
+                      },
+                      {
+                        type: 'object',
+                        required: ['type'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'checklist',
+                          },
+                          layout: {
+                            type: 'string',
+                            const: 'classic',
+                          },
+                          footerLayout: {
+                            type: 'string',
+                            const: 'classic',
+                          },
+                        },
+                      },
+                    ],
+                  },
+                  content: {
+                    type: 'array',
+                    description:
+                      "The step body: content blocks rendered top to bottom, below the step\n`title`. `meta` keys are camelCase. Keep a block's existing `uuid` when\nyou edit it, because survey responses are keyed by it; a block sent\nwithout one (or with `null`) is given one on save. To change one block,\nsend the step's whole `content` array back with that block edited. Send\n`[]` for an empty step, not `null`.\n\nA step can have at most one `markdown` block, one `image` or one `video`\n(not both), two buttons, ten survey questions, and ten `survey_hidden`\nfields. Survey question blocks are only allowed in surveys, and only on\nsteps with the `classic` or `vertical` layout. A checklist item can have\nat most one button. A snooze button needs the variant's `snooze_label`.\n",
+                    items: {
+                      description:
+                        'One content block. `type` selects the block and the shape of `meta`.',
+                      oneOf: [
+                        {
+                          type: 'object',
+                          description: 'Body text.',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              const: 'markdown',
+                            },
+                            meta: {
+                              type: 'object',
+                              required: ['value'],
+                              properties: {
+                                value: {
+                                  type: 'string',
+                                  description:
+                                    'Markdown text. Inline HTML is allowed and is sanitized on save.',
+                                },
+                                alignment: {
+                                  type: 'string',
+                                  enum: ['start', 'center', 'end'],
+                                },
+                                textAnimation: {
+                                  type: 'string',
+                                  const: 'typewriter',
+                                },
+                              },
+                            },
+                          },
+                        },
+                        {
+                          type: 'object',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              const: 'image',
+                            },
+                            meta: {
+                              type: 'object',
+                              required: ['src', 'filename', 'size'],
+                              properties: {
+                                src: {
+                                  type: 'string',
+                                  description: 'Image URL.',
+                                },
+                                filename: {
+                                  type: 'string',
+                                },
+                                size: {
+                                  type: 'string',
+                                },
+                                altText: {
+                                  type: 'string',
+                                },
+                                style: {
+                                  type: 'object',
+                                  properties: {
+                                    scale: {
+                                      type: 'string',
+                                    },
+                                    radius: {
+                                      type: 'string',
+                                    },
+                                    fit: {
+                                      type: 'string',
+                                      enum: ['cover', 'contain'],
+                                    },
+                                    height: {
+                                      type: 'string',
+                                    },
+                                  },
+                                },
+                                action: {
+                                  type: 'object',
+                                  description:
+                                    'Optional link opened when the image is clicked. No other action type is allowed.',
+                                  required: ['type', 'value'],
+                                  properties: {
+                                    type: {
+                                      type: 'string',
+                                      const: 'link',
+                                    },
+                                    value: {
+                                      type: 'string',
+                                      description: 'URL to open.',
+                                    },
+                                    operation: {
+                                      type: 'string',
+                                      enum: ['self', 'blank', 'router'],
+                                    },
+                                  },
+                                },
+                              },
+                            },
+                          },
+                        },
+                        {
+                          type: 'object',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              const: 'video',
+                            },
+                            meta: {
+                              type: 'object',
+                              required: ['type', 'src'],
+                              properties: {
+                                type: {
+                                  type: 'string',
+                                  const: 'url',
+                                },
+                                src: {
+                                  type: 'string',
+                                  description:
+                                    'Video URL, for example a YouTube, Vimeo or Loom link.',
+                                },
+                                style: {
+                                  type: 'object',
+                                  properties: {
+                                    radius: {
+                                      type: 'string',
+                                    },
+                                  },
+                                },
+                              },
+                            },
+                          },
+                        },
+                        {
+                          type: 'object',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              const: 'button',
+                            },
+                            meta: {
+                              type: 'object',
+                              properties: {
+                                label: {
+                                  type: 'string',
+                                },
+                                buttonType: {
+                                  type: 'string',
+                                  enum: ['primary', 'secondary', 'snooze'],
+                                },
+                                action: {
+                                  type: 'object',
+                                  required: ['type'],
+                                  properties: {
+                                    type: {
+                                      type: 'string',
+                                      description:
+                                        "Common actions:\n- `step_forward`, `step_back`: go to the next or previous step.\n- `complete`: finish the guide or survey.\n- `dismiss`: close it.\n- `snooze`: hide it for a while, with optional `interval` (`hour`, `day`, `week`) and `value`.\n- `go_to_step`: jump to a step. `value` is the 0-based position of the step in the variant's `steps`, not its id.\n- `link`: open the URL in `value`; `operation` is `self` (same tab), `blank` (new tab) or `router`.\n- `nudge`: start another guide or survey. `value` is its numeric id, and `productType` is `guide` or `survey`.\n- `no_action`: no action of its own. The button still advances: to the next step, or on the last step it finishes the guide or survey. The dashboard's survey templates use it for the submit button. It does not keep the user on the step; `stay_on_step` does.\n\nButtons built in the dashboard can also use `stay_on_step`,\n`click` (`value` is a CSS selector), `callback`, `app_review`,\n`open_resource_center`, `open_ai_assistant`, `open_chat`, `document`,\n`video`, and `use_conditional_logic`. Send those back unchanged.\n",
+                                    },
+                                  },
+                                },
+                                grow: {
+                                  type: 'boolean',
+                                  description:
+                                    'Stretch the button to fill the footer row.',
+                                },
+                                width: {
+                                  type: 'string',
+                                  description: 'CSS width, for example `100%`.',
+                                },
+                                actions: {
+                                  type: 'object',
+                                  description:
+                                    'Optional action sequence the dashboard writes for buttons with side\neffects: `{type: "action_sequence", navigation: <action>, effects: [<action>]}`.\nWhen present, the SDK runs it instead of `action`, so update both or\nneither.\n',
+                                },
+                              },
+                            },
+                          },
+                        },
+                        {
+                          type: 'object',
+                          description:
+                            'Free-text survey question. Put the question itself in a `markdown` block or the step `title`.',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              description:
+                                '`survey_text` is a multi-line answer; `survey_text_short` is a single line.',
+                              enum: ['survey_text', 'survey_text_short'],
+                            },
+                            meta: {
+                              type: 'object',
+                              required: ['prompt'],
+                              properties: {
+                                prompt: {
+                                  type: 'string',
+                                  description:
+                                    'Placeholder shown in the empty answer field. Required; send `""` for none.',
+                                },
+                                label: {
+                                  type: 'string',
+                                },
+                                ariaLabel: {
+                                  type: 'string',
+                                },
+                                prefill: {
+                                  type: 'object',
+                                  description: '`survey_text_short` only.',
+                                  required: ['enabled', 'userProperty'],
+                                  properties: {
+                                    enabled: {
+                                      type: 'boolean',
+                                    },
+                                    userProperty: {
+                                      type: 'string',
+                                      description:
+                                        'User property whose value fills the answer.',
+                                    },
+                                  },
+                                },
+                                validation: {
+                                  type: 'object',
+                                  properties: {
+                                    required: {
+                                      type: 'object',
+                                      required: ['value'],
+                                      properties: {
+                                        value: {
+                                          type: 'boolean',
+                                        },
+                                        message: {
+                                          type: ['string', 'null'],
+                                          description:
+                                            'Error shown when a required question is left empty. Required when `value` is `true`.',
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              },
+                            },
+                          },
+                        },
+                        {
+                          type: 'object',
+                          description: 'Multiple-choice survey question.',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              const: 'survey_list',
+                            },
+                            meta: {
+                              type: 'object',
+                              required: ['options', 'listType', 'displayType'],
+                              properties: {
+                                options: {
+                                  type: 'array',
+                                  items: {
+                                    type: 'string',
+                                  },
+                                },
+                                listType: {
+                                  type: 'string',
+                                  enum: ['single', 'multiple'],
+                                },
+                                displayType: {
+                                  type: 'string',
+                                  enum: ['list', 'dropdown', 'grid'],
+                                },
+                                isOrderRandom: {
+                                  type: 'boolean',
+                                },
+                                otherOption: {
+                                  type: 'object',
+                                  required: [
+                                    'enabled',
+                                    'label',
+                                    'placeholderLabel',
+                                  ],
+                                  properties: {
+                                    enabled: {
+                                      type: 'boolean',
+                                    },
+                                    label: {
+                                      type: 'string',
+                                    },
+                                    placeholderLabel: {
+                                      type: 'string',
+                                    },
+                                  },
+                                },
+                                label: {
+                                  type: 'string',
+                                },
+                                validation: {
+                                  type: 'object',
+                                  properties: {
+                                    required: {
+                                      type: 'object',
+                                      required: ['value'],
+                                      properties: {
+                                        value: {
+                                          type: 'boolean',
+                                        },
+                                        message: {
+                                          type: ['string', 'null'],
+                                          description:
+                                            'Error shown when a required question is left empty. Required when `value` is `true`.',
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              },
+                            },
+                          },
+                        },
+                        {
+                          type: 'object',
+                          description: 'Rating survey question.',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              const: 'survey_rating',
+                            },
+                            meta: {
+                              type: 'object',
+                              required: [
+                                'type',
+                                'options',
+                                'lowerLabel',
+                                'upperLabel',
+                              ],
+                              properties: {
+                                type: {
+                                  type: 'string',
+                                  description:
+                                    '`nps` is a 0–10 scale and takes `options: 10`.',
+                                  enum: ['stars', 'numbers', 'emojis', 'nps'],
+                                },
+                                options: {
+                                  type: 'integer',
+                                  description:
+                                    'Number of choices on the scale. Allowed values depend on `type`:\n`stars` 3 or 5, `numbers` 3, 5, 7 or 10, `emojis` 2, 3 or 5, and\n`nps` 10.\n',
+                                },
+                                emojis: {
+                                  type: 'array',
+                                  description:
+                                    'Exactly one emoji per option. Required when `type` is `emojis`.',
+                                  items: {
+                                    type: 'string',
+                                  },
+                                },
+                                lowerLabel: {
+                                  type: 'string',
+                                },
+                                upperLabel: {
+                                  type: 'string',
+                                },
+                                label: {
+                                  type: 'string',
+                                },
+                                validation: {
+                                  type: 'object',
+                                  properties: {
+                                    required: {
+                                      type: 'object',
+                                      required: ['value'],
+                                      properties: {
+                                        value: {
+                                          type: 'boolean',
+                                        },
+                                        message: {
+                                          type: ['string', 'null'],
+                                          description:
+                                            'Error shown when a required question is left empty. Required when `value` is `true`.',
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              },
+                            },
+                          },
+                        },
+                        {
+                          type: 'object',
+                          description:
+                            'Not shown to the user. Adds a value to each survey response.',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              const: 'survey_hidden',
+                            },
+                            meta: {
+                              type: 'object',
+                              required: ['label', 'source'],
+                              properties: {
+                                label: {
+                                  type: 'string',
+                                },
+                                source: {
+                                  oneOf: [
+                                    {
+                                      type: 'object',
+                                      required: ['type', 'value'],
+                                      properties: {
+                                        type: {
+                                          type: 'string',
+                                          const: 'static',
+                                        },
+                                        value: {
+                                          type: 'string',
+                                          description: 'The value to record.',
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      required: ['type', 'property'],
+                                      properties: {
+                                        type: {
+                                          type: 'string',
+                                          const: 'event_property',
+                                        },
+                                        property: {
+                                          type: 'string',
+                                          description:
+                                            'Property of the event that triggered the survey.',
+                                        },
+                                      },
+                                    },
+                                  ],
+                                },
+                              },
+                            },
+                          },
+                        },
+                      ],
+                    },
+                  },
+                  content_v2: {
+                    description:
+                      "Block-builder layout: a tree of `layout` containers whose `children`\nare containers or content blocks, including the step's `title` block.\nReturned only on steps built in the block builder; when present, the\ndashboard and SDK render this tree, not `title` and `content`.\n\nOn update, only accepted on resources that already have a step with a\ntree; a flat-only guide or survey can't be converted through the API.\nOn create, any step may take one, so a resource read with `content_v2`\ncan be copied. Block `uuid`s must be unique within the step. Keep a block's\nexisting `uuid` when you edit it, because survey responses are keyed by\nit; a block sent without one is given one on save. The saved tree is\nnormalized to the shape the block builder saves, and the step title is\ntaken from its `title` block. On a step with a tree, send `title` and\n`content` only together with `content_v2`. Not supported on banner or\nchecklist steps or on mobile platforms. `null` switches the step back\nto `content`.\n",
+                    oneOf: [
+                      {
+                        type: 'object',
+                        description:
+                          'A block-builder container. `children` are containers or content blocks,\nplus the `title` and `step_counter` blocks that only exist in trees.\n',
+                        required: ['type', 'children'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'layout',
+                          },
+                          children: {
+                            type: 'array',
+                            items: {
+                              oneOf: [
+                                {
+                                  type: 'object',
+                                  description:
+                                    'A block-builder container. `children` are containers or content blocks,\nplus the `title` and `step_counter` blocks that only exist in trees.\n',
+                                },
+                                {
+                                  description:
+                                    'One content block. `type` selects the block and the shape of `meta`.',
+                                  oneOf: [
+                                    {
+                                      type: 'object',
+                                      description: 'Body text.',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          const: 'markdown',
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          required: ['value'],
+                                          properties: {
+                                            value: {
+                                              type: 'string',
+                                              description:
+                                                'Markdown text. Inline HTML is allowed and is sanitized on save.',
+                                            },
+                                            alignment: {
+                                              type: 'string',
+                                              enum: ['start', 'center', 'end'],
+                                            },
+                                            textAnimation: {
+                                              type: 'string',
+                                              const: 'typewriter',
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          const: 'image',
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          required: ['src', 'filename', 'size'],
+                                          properties: {
+                                            src: {
+                                              type: 'string',
+                                              description: 'Image URL.',
+                                            },
+                                            filename: {
+                                              type: 'string',
+                                            },
+                                            size: {
+                                              type: 'string',
+                                            },
+                                            altText: {
+                                              type: 'string',
+                                            },
+                                            style: {
+                                              type: 'object',
+                                              properties: {
+                                                scale: {
+                                                  type: 'string',
+                                                },
+                                                radius: {
+                                                  type: 'string',
+                                                },
+                                                fit: {
+                                                  type: 'string',
+                                                  enum: ['cover', 'contain'],
+                                                },
+                                                height: {
+                                                  type: 'string',
+                                                },
+                                              },
+                                            },
+                                            action: {
+                                              type: 'object',
+                                              description:
+                                                'Optional link opened when the image is clicked. No other action type is allowed.',
+                                              required: ['type', 'value'],
+                                              properties: {
+                                                type: {
+                                                  type: 'string',
+                                                  const: 'link',
+                                                },
+                                                value: {
+                                                  type: 'string',
+                                                  description: 'URL to open.',
+                                                },
+                                                operation: {
+                                                  type: 'string',
+                                                  enum: [
+                                                    'self',
+                                                    'blank',
+                                                    'router',
+                                                  ],
+                                                },
+                                              },
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          const: 'video',
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          required: ['type', 'src'],
+                                          properties: {
+                                            type: {
+                                              type: 'string',
+                                              const: 'url',
+                                            },
+                                            src: {
+                                              type: 'string',
+                                              description:
+                                                'Video URL, for example a YouTube, Vimeo or Loom link.',
+                                            },
+                                            style: {
+                                              type: 'object',
+                                              properties: {
+                                                radius: {
+                                                  type: 'string',
+                                                },
+                                              },
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          const: 'button',
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          properties: {
+                                            label: {
+                                              type: 'string',
+                                            },
+                                            buttonType: {
+                                              type: 'string',
+                                              enum: [
+                                                'primary',
+                                                'secondary',
+                                                'snooze',
+                                              ],
+                                            },
+                                            action: {
+                                              type: 'object',
+                                              required: ['type'],
+                                              properties: {
+                                                type: {
+                                                  type: 'string',
+                                                  description:
+                                                    "Common actions:\n- `step_forward`, `step_back`: go to the next or previous step.\n- `complete`: finish the guide or survey.\n- `dismiss`: close it.\n- `snooze`: hide it for a while, with optional `interval` (`hour`, `day`, `week`) and `value`.\n- `go_to_step`: jump to a step. `value` is the 0-based position of the step in the variant's `steps`, not its id.\n- `link`: open the URL in `value`; `operation` is `self` (same tab), `blank` (new tab) or `router`.\n- `nudge`: start another guide or survey. `value` is its numeric id, and `productType` is `guide` or `survey`.\n- `no_action`: no action of its own. The button still advances: to the next step, or on the last step it finishes the guide or survey. The dashboard's survey templates use it for the submit button. It does not keep the user on the step; `stay_on_step` does.\n\nButtons built in the dashboard can also use `stay_on_step`,\n`click` (`value` is a CSS selector), `callback`, `app_review`,\n`open_resource_center`, `open_ai_assistant`, `open_chat`, `document`,\n`video`, and `use_conditional_logic`. Send those back unchanged.\n",
+                                                },
+                                              },
+                                            },
+                                            grow: {
+                                              type: 'boolean',
+                                              description:
+                                                'Stretch the button to fill the footer row.',
+                                            },
+                                            width: {
+                                              type: 'string',
+                                              description:
+                                                'CSS width, for example `100%`.',
+                                            },
+                                            actions: {
+                                              type: 'object',
+                                              description:
+                                                'Optional action sequence the dashboard writes for buttons with side\neffects: `{type: "action_sequence", navigation: <action>, effects: [<action>]}`.\nWhen present, the SDK runs it instead of `action`, so update both or\nneither.\n',
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      description:
+                                        'Free-text survey question. Put the question itself in a `markdown` block or the step `title`.',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          description:
+                                            '`survey_text` is a multi-line answer; `survey_text_short` is a single line.',
+                                          enum: [
+                                            'survey_text',
+                                            'survey_text_short',
+                                          ],
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          required: ['prompt'],
+                                          properties: {
+                                            prompt: {
+                                              type: 'string',
+                                              description:
+                                                'Placeholder shown in the empty answer field. Required; send `""` for none.',
+                                            },
+                                            label: {
+                                              type: 'string',
+                                            },
+                                            ariaLabel: {
+                                              type: 'string',
+                                            },
+                                            prefill: {
+                                              type: 'object',
+                                              description:
+                                                '`survey_text_short` only.',
+                                              required: [
+                                                'enabled',
+                                                'userProperty',
+                                              ],
+                                              properties: {
+                                                enabled: {
+                                                  type: 'boolean',
+                                                },
+                                                userProperty: {
+                                                  type: 'string',
+                                                  description:
+                                                    'User property whose value fills the answer.',
+                                                },
+                                              },
+                                            },
+                                            validation: {
+                                              type: 'object',
+                                              properties: {
+                                                required: {
+                                                  type: 'object',
+                                                  required: ['value'],
+                                                  properties: {
+                                                    value: {
+                                                      type: 'boolean',
+                                                    },
+                                                    message: {
+                                                      type: ['string', 'null'],
+                                                      description:
+                                                        'Error shown when a required question is left empty. Required when `value` is `true`.',
+                                                    },
+                                                  },
+                                                },
+                                              },
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      description:
+                                        'Multiple-choice survey question.',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          const: 'survey_list',
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          required: [
+                                            'options',
+                                            'listType',
+                                            'displayType',
+                                          ],
+                                          properties: {
+                                            options: {
+                                              type: 'array',
+                                              items: {
+                                                type: 'string',
+                                              },
+                                            },
+                                            listType: {
+                                              type: 'string',
+                                              enum: ['single', 'multiple'],
+                                            },
+                                            displayType: {
+                                              type: 'string',
+                                              enum: [
+                                                'list',
+                                                'dropdown',
+                                                'grid',
+                                              ],
+                                            },
+                                            isOrderRandom: {
+                                              type: 'boolean',
+                                            },
+                                            otherOption: {
+                                              type: 'object',
+                                              required: [
+                                                'enabled',
+                                                'label',
+                                                'placeholderLabel',
+                                              ],
+                                              properties: {
+                                                enabled: {
+                                                  type: 'boolean',
+                                                },
+                                                label: {
+                                                  type: 'string',
+                                                },
+                                                placeholderLabel: {
+                                                  type: 'string',
+                                                },
+                                              },
+                                            },
+                                            label: {
+                                              type: 'string',
+                                            },
+                                            validation: {
+                                              type: 'object',
+                                              properties: {
+                                                required: {
+                                                  type: 'object',
+                                                  required: ['value'],
+                                                  properties: {
+                                                    value: {
+                                                      type: 'boolean',
+                                                    },
+                                                    message: {
+                                                      type: ['string', 'null'],
+                                                      description:
+                                                        'Error shown when a required question is left empty. Required when `value` is `true`.',
+                                                    },
+                                                  },
+                                                },
+                                              },
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      description: 'Rating survey question.',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          const: 'survey_rating',
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          required: [
+                                            'type',
+                                            'options',
+                                            'lowerLabel',
+                                            'upperLabel',
+                                          ],
+                                          properties: {
+                                            type: {
+                                              type: 'string',
+                                              description:
+                                                '`nps` is a 0–10 scale and takes `options: 10`.',
+                                              enum: [
+                                                'stars',
+                                                'numbers',
+                                                'emojis',
+                                                'nps',
+                                              ],
+                                            },
+                                            options: {
+                                              type: 'integer',
+                                              description:
+                                                'Number of choices on the scale. Allowed values depend on `type`:\n`stars` 3 or 5, `numbers` 3, 5, 7 or 10, `emojis` 2, 3 or 5, and\n`nps` 10.\n',
+                                            },
+                                            emojis: {
+                                              type: 'array',
+                                              description:
+                                                'Exactly one emoji per option. Required when `type` is `emojis`.',
+                                              items: {
+                                                type: 'string',
+                                              },
+                                            },
+                                            lowerLabel: {
+                                              type: 'string',
+                                            },
+                                            upperLabel: {
+                                              type: 'string',
+                                            },
+                                            label: {
+                                              type: 'string',
+                                            },
+                                            validation: {
+                                              type: 'object',
+                                              properties: {
+                                                required: {
+                                                  type: 'object',
+                                                  required: ['value'],
+                                                  properties: {
+                                                    value: {
+                                                      type: 'boolean',
+                                                    },
+                                                    message: {
+                                                      type: ['string', 'null'],
+                                                      description:
+                                                        'Error shown when a required question is left empty. Required when `value` is `true`.',
+                                                    },
+                                                  },
+                                                },
+                                              },
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      description:
+                                        'Not shown to the user. Adds a value to each survey response.',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          const: 'survey_hidden',
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          required: ['label', 'source'],
+                                          properties: {
+                                            label: {
+                                              type: 'string',
+                                            },
+                                            source: {
+                                              oneOf: [
+                                                {
+                                                  type: 'object',
+                                                  required: ['type', 'value'],
+                                                  properties: {
+                                                    type: {
+                                                      type: 'string',
+                                                      const: 'static',
+                                                    },
+                                                    value: {
+                                                      type: 'string',
+                                                      description:
+                                                        'The value to record.',
+                                                    },
+                                                  },
+                                                },
+                                                {
+                                                  type: 'object',
+                                                  required: [
+                                                    'type',
+                                                    'property',
+                                                  ],
+                                                  properties: {
+                                                    type: {
+                                                      type: 'string',
+                                                      const: 'event_property',
+                                                    },
+                                                    property: {
+                                                      type: 'string',
+                                                      description:
+                                                        'Property of the event that triggered the survey.',
+                                                    },
+                                                  },
+                                                },
+                                              ],
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                  ],
+                                },
+                                {
+                                  type: 'object',
+                                  description:
+                                    'The step title inside a block-builder tree.',
+                                  required: ['type', 'meta'],
+                                  properties: {
+                                    uuid: {
+                                      type: ['string', 'null'],
+                                    },
+                                    type: {
+                                      type: 'string',
+                                      const: 'title',
+                                    },
+                                    meta: {
+                                      type: 'object',
+                                      required: ['value'],
+                                      properties: {
+                                        value: {
+                                          type: 'string',
+                                        },
+                                        alignment: {
+                                          type: 'string',
+                                          enum: ['start', 'center', 'end'],
+                                        },
+                                        textAnimation: {
+                                          type: 'string',
+                                          const: 'typewriter',
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                                {
+                                  type: 'object',
+                                  description:
+                                    'Shows the step number inside a block-builder tree.',
+                                  required: ['type', 'meta'],
+                                  properties: {
+                                    uuid: {
+                                      type: ['string', 'null'],
+                                    },
+                                    type: {
+                                      type: 'string',
+                                      const: 'step_counter',
+                                    },
+                                    meta: {
+                                      type: 'object',
+                                      properties: {
+                                        format: {
+                                          type: 'string',
+                                          enum: ['numeric', 'verbose'],
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              ],
+                            },
+                          },
+                          id: {
+                            type: 'string',
+                            description:
+                              'Container id, unique within the step.',
+                          },
+                          direction: {
+                            type: 'string',
+                            enum: ['row', 'column'],
+                          },
+                          justify: {
+                            type: 'string',
+                            enum: [
+                              'start',
+                              'center',
+                              'end',
+                              'space-between',
+                              'space-around',
+                            ],
+                          },
+                          align: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                          gap: {
+                            type: 'string',
+                            description: 'CSS length, for example `8px`.',
+                          },
+                          padding: {
+                            type: 'string',
+                          },
+                          margin: {
+                            type: 'string',
+                          },
+                          pinned: {
+                            type: 'boolean',
+                          },
+                          wrap: {
+                            type: 'boolean',
+                          },
+                          overflow: {
+                            type: 'string',
+                            enum: ['auto', 'hidden'],
+                          },
+                          minHeight: {
+                            type: 'string',
+                          },
+                          width: {
+                            type: 'string',
+                          },
+                        },
+                      },
+                      {
+                        type: 'null',
+                      },
+                    ],
+                  },
+                  sort_key: {
+                    type: ['integer', 'null'],
+                    description:
+                      'Ignored on input. Steps are shown in the order of `steps`.',
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    ],
+  },
+  {
+    command: ['guides', 'archive'],
+    method: 'DELETE',
+    operationId: 'archiveGuide',
+    path: '/v1/projects/{project_id}/guides/{guide_id}',
+    requiredScopes: ['guides:write'],
+    summary: 'Archive guide',
+    description:
+      "Archives an unpublished guide. A guide counts as published while its flag is\nenabled, unless it's only in test mode without a schedule; archiving a\npublished guide returns `409` with `error_code: cannot_archive_published`.\nUnpublish it in Amplitude first. Use `dry_run=true` to check whether a guide\ncan be archived. An already archived guide returns `404`, like `GET`.\n",
+    successStatus: 204,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'guide_id',
+        in: 'path',
+        required: true,
+        aliases: ['guide', 'guide-id', 'guide_id'],
+        type: 'string',
+        description: 'Guide (tour nudge) identifier.',
+      },
+      {
+        name: 'dry_run',
+        in: 'query',
+        required: false,
+        aliases: ['dry-run', 'dry_run'],
+        type: 'boolean',
+        description: 'Validate request without performing mutation.',
+      },
+      {
+        name: 'Idempotency-Key',
+        in: 'header',
+        required: true,
+        aliases: ['idempotency-key'],
+        type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
+      },
+    ],
+    body: [],
+  },
+  {
+    command: ['guides', 'get'],
+    method: 'GET',
+    operationId: 'getGuide',
+    path: '/v1/projects/{project_id}/guides/{guide_id}',
+    requiredScopes: ['guides:read'],
+    summary: 'Get guide',
+    successStatus: 200,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'guide_id',
+        in: 'path',
+        required: true,
+        aliases: ['guide', 'guide-id', 'guide_id'],
+        type: 'string',
+        description: 'Guide (tour nudge) identifier.',
+      },
+      {
+        name: 'include_unpublished_changes',
+        in: 'query',
+        required: false,
+        aliases: ['include-unpublished-changes', 'include_unpublished_changes'],
+        type: 'boolean',
+        description:
+          'When true, return the latest draft (unpublished edits) when one exists.\nDefault false returns the live published guide.\n',
+      },
+      {
+        name: 'include_translations',
+        in: 'query',
+        required: false,
+        aliases: ['include-translations', 'include_translations'],
+        type: 'boolean',
+        description:
+          "When true, add `localization` (the project's default locale and other\nlocales) and each variant's `translations` and `translation_status`.\nRead with `include_unpublished_changes=true` before writing\ntranslations, so keys and `latest_version` match the draft. When\nlocalization is disabled in the project settings, only\n`localization: {enabled: false}` is added.\n",
+      },
+    ],
+    body: [],
+  },
+  {
+    command: ['guides', 'update'],
+    method: 'PATCH',
+    operationId: 'updateGuide',
+    path: '/v1/projects/{project_id}/guides/{guide_id}',
+    requiredScopes: ['guides:write'],
+    summary: 'Update guide',
+    description:
+      'Updates metadata, targeting, and content variants. For published guides,\nchanges apply to a draft until publish in the UI. `latest_version` is\nrequired and must match the current draft, otherwise the update returns\n`409`. The check runs before the write rather than atomically with it, so it\nreduces but does not fully prevent lost updates from concurrent writers.\nPublish, schedule, and test instrumentation are not\navailable via API in v1. Status fields on the response are derived read-only.\nWhen `variants` is sent, it must list every existing variant by `id` with\nits unchanged `variant` key; steps within a variant can be added, edited,\nreordered, or removed. `tags` is not writable in v1 and returns `400`.\n\nTo add, change, or clear translations, send\n`variants: [{"id": "<variant id>", "translations": {...}}]`. Entries\nthat carry only `id` and `translations` may name a subset of the variants\nand need no `variant` key. `translations` maps locale to translation key to\ntext. Take the keys and their default-locale text from\n`translation_status.sources` on a `GET` with\n`include_translations=true&include_unpublished_changes=true`. Translations\nmerge into what is stored: keys you leave out keep their text, `null`\nclears a key, and `null` for a locale clears every key in it. Only steps\nand blocks that already exist can be translated, so add new content\nfirst, then translate it in a later request. The default locale is edited\nthrough the guide content, not `translations`. When the request sends\ntranslations, the response includes `localization`, `translations`, and\n`translation_status`. Translations return `400` when localization is\ndisabled in the project settings or the locale isn\'t one of the\nproject\'s locales.\n',
+    successStatus: 200,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'guide_id',
+        in: 'path',
+        required: true,
+        aliases: ['guide', 'guide-id', 'guide_id'],
+        type: 'string',
+        description: 'Guide (tour nudge) identifier.',
+      },
+      {
+        name: 'Idempotency-Key',
+        in: 'header',
+        required: true,
+        aliases: ['idempotency-key'],
+        type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
+      },
+    ],
+    body: [
+      {
+        name: 'title',
+        required: false,
+        aliases: ['title'],
+        type: 'string',
+        nullable: false,
+      },
+      {
+        name: 'description',
+        required: false,
+        aliases: ['description'],
+        type: 'string',
+        nullable: true,
+      },
+      {
+        name: 'platform',
+        required: false,
+        aliases: ['platform'],
+        type: 'string',
+        nullable: false,
+        enum: ['web', 'ios', 'android', 'react-native', 'desktop', 'flutter'],
+        description:
+          'Target platform. Guides and surveys without an explicit platform are\nreturned as `web`.\n',
+      },
+      {
+        name: 'priority',
+        required: false,
+        aliases: ['priority'],
+        type: 'integer',
+        nullable: false,
+      },
+      {
+        name: 'page_target_segments',
+        required: false,
+        aliases: ['page-target-segments', 'page_target_segments'],
+        type: 'array',
+        nullable: false,
+        description:
+          'Pages where the guide is eligible. Empty means every page.\nEach item uses camelCase keys.\n',
+        items: {
+          type: 'object',
+          description:
+            'One page rule. An empty list means every page. Keys stay camelCase, and\nno other keys are allowed. Send `url: ""` with `domSelector`.\n',
+          required: ['url', 'matchType', 'isExclude'],
+          properties: {
+            url: {
+              type: 'string',
+              description: 'Page URL or pattern for the URL match types.',
+            },
+            matchType: {
+              type: 'string',
+              enum: [
+                'simple',
+                'exact',
+                'pattern',
+                'contains',
+                'startsWith',
+                'endsWith',
+                'regex',
+                'domSelector',
+              ],
+            },
+            isExclude: {
+              type: 'boolean',
+              description: 'When true, matching pages are excluded.',
+            },
+            operator: {
+              type: 'string',
+              description: 'How this rule combines with the next one.',
+              enum: ['and', 'or'],
+            },
+            value: {
+              type: 'string',
+              description:
+                'CSS selector of an element that must be on the page. Required for\n`domSelector`, which is web only.\n',
+            },
+          },
+        },
+      },
+      {
+        name: 'temporarily_hide_page_target_segments',
+        required: false,
+        aliases: [
+          'temporarily-hide-page-target-segments',
+          'temporarily_hide_page_target_segments',
+        ],
+        type: 'array',
+        nullable: false,
+        description: 'Page rules that are saved but not currently applied.',
+        items: {
+          type: 'object',
+          description:
+            'One page rule. An empty list means every page. Keys stay camelCase, and\nno other keys are allowed. Send `url: ""` with `domSelector`.\n',
+          required: ['url', 'matchType', 'isExclude'],
+          properties: {
+            url: {
+              type: 'string',
+              description: 'Page URL or pattern for the URL match types.',
+            },
+            matchType: {
+              type: 'string',
+              enum: [
+                'simple',
+                'exact',
+                'pattern',
+                'contains',
+                'startsWith',
+                'endsWith',
+                'regex',
+                'domSelector',
+              ],
+            },
+            isExclude: {
+              type: 'boolean',
+              description: 'When true, matching pages are excluded.',
+            },
+            operator: {
+              type: 'string',
+              description: 'How this rule combines with the next one.',
+              enum: ['and', 'or'],
+            },
+            value: {
+              type: 'string',
+              description:
+                'CSS selector of an element that must be on the page. Required for\n`domSelector`, which is web only.\n',
+            },
+          },
+        },
+      },
+      {
+        name: 'hide_if_page_targeting_not_met',
+        required: false,
+        aliases: [
+          'hide-if-page-targeting-not-met',
+          'hide_if_page_targeting_not_met',
+        ],
+        type: 'boolean',
+        nullable: false,
+      },
+      {
+        name: 'trigger_config',
+        required: false,
+        aliases: ['trigger-config', 'trigger_config'],
+        type: 'object',
+        nullable: false,
+        description:
+          'When the guide or survey appears. One trigger, or an array of triggers\nwhere any match fires it. Nested keys keep their stored names (`selector`,\n`event`, `event_count`, `delay`, `filters`). Don\'t send `null`: the dashboard can\'t open a\nguide or survey without a trigger. Send `{"type": "immediately"}` to\nshow right away.\n',
+        schema: {
+          oneOf: [
+            {
+              description:
+                'One trigger. `type` selects which fields `data` uses.',
+              oneOf: [
+                {
+                  type: 'object',
+                  description:
+                    '`immediately` shows as soon as the page matches. `none` does not fire on\nits own. Neither accepts `data.delay`, and neither can be combined with\nother triggers.\n',
+                  required: ['type'],
+                  properties: {
+                    type: {
+                      type: 'string',
+                      enum: ['immediately', 'none'],
+                    },
+                  },
+                },
+                {
+                  type: 'object',
+                  description:
+                    'Fires on user behavior. `user_confusion` and `exit_intent` are web only.\n',
+                  required: ['type'],
+                  properties: {
+                    type: {
+                      type: 'string',
+                      enum: [
+                        'smart_delay',
+                        'rage_click',
+                        'user_confusion',
+                        'exit_intent',
+                      ],
+                    },
+                    data: {
+                      type: 'object',
+                      properties: {
+                        delay: {
+                          type: 'number',
+                          description:
+                            'Milliseconds to wait after the trigger fires. Omit it rather than sending null.',
+                          minimum: 0,
+                        },
+                        sessionPropertyFilters: {
+                          type: 'array',
+                          description:
+                            'Session property conditions. The inner arrays are AND groups, and\nthe outer array ORs them.\n',
+                          items: {
+                            type: 'array',
+                            items: {
+                              type: 'object',
+                              description: 'One property condition.',
+                              required: [
+                                'subprop_key',
+                                'subprop_op',
+                                'subprop_value',
+                              ],
+                              properties: {
+                                subprop_key: {
+                                  type: 'string',
+                                  description: 'Property name.',
+                                  minLength: 1,
+                                },
+                                subprop_op: {
+                                  type: 'string',
+                                  description:
+                                    'Comparison operator, for example `is`, `is not`, or `contains`.',
+                                },
+                                subprop_value: {
+                                  type: 'array',
+                                  description: 'Values to compare against.',
+                                  minItems: 1,
+                                  items: {
+                                    type: 'string',
+                                  },
+                                },
+                                subprop_type: {
+                                  type: ['string', 'null'],
+                                  description:
+                                    'Property type, for example `event` or `user`.',
+                                },
+                                group_type: {
+                                  type: ['string', 'null'],
+                                },
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+                {
+                  type: 'object',
+                  description:
+                    'Fires when a CSS selector appears or is clicked.',
+                  required: ['type', 'data'],
+                  properties: {
+                    type: {
+                      type: 'string',
+                      enum: ['element_appeared', 'element_clicked'],
+                    },
+                    data: {
+                      type: 'object',
+                      required: ['selector'],
+                      properties: {
+                        selector: {
+                          type: 'string',
+                          description: 'CSS selector of the element.',
+                        },
+                        delay: {
+                          type: 'number',
+                          description:
+                            'Milliseconds to wait after the element appears or is clicked.',
+                          minimum: 0,
+                        },
+                      },
+                    },
+                  },
+                },
+                {
+                  type: 'object',
+                  description: 'Fires after an analytics event.',
+                  required: ['type', 'data'],
+                  properties: {
+                    type: {
+                      type: 'string',
+                      const: 'analytics_event',
+                    },
+                    data: {
+                      type: 'object',
+                      required: ['event'],
+                      properties: {
+                        event: {
+                          type: 'string',
+                          description:
+                            'Analytics event type that fires the trigger.',
+                        },
+                        event_count: {
+                          type: 'integer',
+                          description:
+                            'Times the event must occur. Omitted means once.',
+                          minimum: 1,
+                        },
+                        delay: {
+                          type: 'number',
+                          description:
+                            'Milliseconds to wait after the event count is reached.',
+                          minimum: 0,
+                        },
+                        filters: {
+                          type: 'array',
+                          description:
+                            'Event property conditions. Every condition must match.',
+                          items: {
+                            type: 'object',
+                            description: 'One property condition.',
+                            required: [
+                              'subprop_key',
+                              'subprop_op',
+                              'subprop_value',
+                            ],
+                            properties: {
+                              subprop_key: {
+                                type: 'string',
+                                description: 'Property name.',
+                                minLength: 1,
+                              },
+                              subprop_op: {
+                                type: 'string',
+                                description:
+                                  'Comparison operator, for example `is`, `is not`, or `contains`.',
+                              },
+                              subprop_value: {
+                                type: 'array',
+                                description: 'Values to compare against.',
+                                minItems: 1,
+                                items: {
+                                  type: 'string',
+                                },
+                              },
+                              subprop_type: {
+                                type: ['string', 'null'],
+                                description:
+                                  'Property type, for example `event` or `user`.',
+                              },
+                              group_type: {
+                                type: ['string', 'null'],
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+                {
+                  type: 'object',
+                  description:
+                    'Fires after the user has been on the page for `value` `unit`s. Does not\naccept `data.delay`.\n',
+                  required: ['type', 'data'],
+                  properties: {
+                    type: {
+                      type: 'string',
+                      const: 'after_time',
+                    },
+                    data: {
+                      type: 'object',
+                      required: ['unit', 'value'],
+                      properties: {
+                        unit: {
+                          type: 'string',
+                          enum: ['second', 'minute'],
+                        },
+                        value: {
+                          type: 'number',
+                          description:
+                            'How long to wait on the page before showing.',
+                        },
+                      },
+                    },
+                  },
+                },
+              ],
+            },
+            {
+              type: 'array',
+              minItems: 1,
+              items: {
+                description:
+                  'One trigger. `type` selects which fields `data` uses.',
+                oneOf: [
+                  {
+                    type: 'object',
+                    description:
+                      '`immediately` shows as soon as the page matches. `none` does not fire on\nits own. Neither accepts `data.delay`, and neither can be combined with\nother triggers.\n',
+                    required: ['type'],
+                    properties: {
+                      type: {
+                        type: 'string',
+                        enum: ['immediately', 'none'],
+                      },
+                    },
+                  },
+                  {
+                    type: 'object',
+                    description:
+                      'Fires on user behavior. `user_confusion` and `exit_intent` are web only.\n',
+                    required: ['type'],
+                    properties: {
+                      type: {
+                        type: 'string',
+                        enum: [
+                          'smart_delay',
+                          'rage_click',
+                          'user_confusion',
+                          'exit_intent',
+                        ],
+                      },
+                      data: {
+                        type: 'object',
+                        properties: {
+                          delay: {
+                            type: 'number',
+                            description:
+                              'Milliseconds to wait after the trigger fires. Omit it rather than sending null.',
+                            minimum: 0,
+                          },
+                          sessionPropertyFilters: {
+                            type: 'array',
+                            description:
+                              'Session property conditions. The inner arrays are AND groups, and\nthe outer array ORs them.\n',
+                            items: {
+                              type: 'array',
+                              items: {
+                                type: 'object',
+                                description: 'One property condition.',
+                                required: [
+                                  'subprop_key',
+                                  'subprop_op',
+                                  'subprop_value',
+                                ],
+                                properties: {
+                                  subprop_key: {
+                                    type: 'string',
+                                    description: 'Property name.',
+                                    minLength: 1,
+                                  },
+                                  subprop_op: {
+                                    type: 'string',
+                                    description:
+                                      'Comparison operator, for example `is`, `is not`, or `contains`.',
+                                  },
+                                  subprop_value: {
+                                    type: 'array',
+                                    description: 'Values to compare against.',
+                                    minItems: 1,
+                                    items: {
+                                      type: 'string',
+                                    },
+                                  },
+                                  subprop_type: {
+                                    type: ['string', 'null'],
+                                    description:
+                                      'Property type, for example `event` or `user`.',
+                                  },
+                                  group_type: {
+                                    type: ['string', 'null'],
+                                  },
+                                },
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                  {
+                    type: 'object',
+                    description:
+                      'Fires when a CSS selector appears or is clicked.',
+                    required: ['type', 'data'],
+                    properties: {
+                      type: {
+                        type: 'string',
+                        enum: ['element_appeared', 'element_clicked'],
+                      },
+                      data: {
+                        type: 'object',
+                        required: ['selector'],
+                        properties: {
+                          selector: {
+                            type: 'string',
+                            description: 'CSS selector of the element.',
+                          },
+                          delay: {
+                            type: 'number',
+                            description:
+                              'Milliseconds to wait after the element appears or is clicked.',
+                            minimum: 0,
+                          },
+                        },
+                      },
+                    },
+                  },
+                  {
+                    type: 'object',
+                    description: 'Fires after an analytics event.',
+                    required: ['type', 'data'],
+                    properties: {
+                      type: {
+                        type: 'string',
+                        const: 'analytics_event',
+                      },
+                      data: {
+                        type: 'object',
+                        required: ['event'],
+                        properties: {
+                          event: {
+                            type: 'string',
+                            description:
+                              'Analytics event type that fires the trigger.',
+                          },
+                          event_count: {
+                            type: 'integer',
+                            description:
+                              'Times the event must occur. Omitted means once.',
+                            minimum: 1,
+                          },
+                          delay: {
+                            type: 'number',
+                            description:
+                              'Milliseconds to wait after the event count is reached.',
+                            minimum: 0,
+                          },
+                          filters: {
+                            type: 'array',
+                            description:
+                              'Event property conditions. Every condition must match.',
+                            items: {
+                              type: 'object',
+                              description: 'One property condition.',
+                              required: [
+                                'subprop_key',
+                                'subprop_op',
+                                'subprop_value',
+                              ],
+                              properties: {
+                                subprop_key: {
+                                  type: 'string',
+                                  description: 'Property name.',
+                                  minLength: 1,
+                                },
+                                subprop_op: {
+                                  type: 'string',
+                                  description:
+                                    'Comparison operator, for example `is`, `is not`, or `contains`.',
+                                },
+                                subprop_value: {
+                                  type: 'array',
+                                  description: 'Values to compare against.',
+                                  minItems: 1,
+                                  items: {
+                                    type: 'string',
+                                  },
+                                },
+                                subprop_type: {
+                                  type: ['string', 'null'],
+                                  description:
+                                    'Property type, for example `event` or `user`.',
+                                },
+                                group_type: {
+                                  type: ['string', 'null'],
+                                },
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                  {
+                    type: 'object',
+                    description:
+                      'Fires after the user has been on the page for `value` `unit`s. Does not\naccept `data.delay`.\n',
+                    required: ['type', 'data'],
+                    properties: {
+                      type: {
+                        type: 'string',
+                        const: 'after_time',
+                      },
+                      data: {
+                        type: 'object',
+                        required: ['unit', 'value'],
+                        properties: {
+                          unit: {
+                            type: 'string',
+                            enum: ['second', 'minute'],
+                          },
+                          value: {
+                            type: 'number',
+                            description:
+                              'How long to wait on the page before showing.',
+                          },
+                        },
+                      },
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      },
+      {
+        name: 'lifecycle',
+        required: false,
+        aliases: ['lifecycle'],
+        type: 'object',
+        nullable: false,
+        description:
+          'How often the guide or survey may show again. `periodCount` is camelCase;\nthe other keys are snake_case. Send the whole object, not `null`.\n',
+        schema: {
+          type: 'object',
+          required: [
+            'stop_showing_if_completed',
+            'stop_showing_if_dismissed',
+            'cooldown_limits',
+          ],
+          properties: {
+            stop_showing_if_completed: {
+              type: 'boolean',
+            },
+            stop_showing_if_dismissed: {
+              type: 'boolean',
+            },
+            survey_response_cap: {
+              type: 'object',
+              properties: {
+                enabled: {
+                  type: 'boolean',
+                },
+                value: {
+                  type: 'integer',
+                  description:
+                    'Stop after this many survey responses. Required when `enabled` is true.',
+                  minimum: 1,
+                },
+              },
+            },
+            cooldown_limits: {
+              type: 'array',
+              items: {
+                type: 'object',
+                required: ['max', 'period'],
+                properties: {
+                  max: {
+                    type: 'integer',
+                    description: 'Maximum impressions in the period.',
+                    minimum: 1,
+                  },
+                  periodCount: {
+                    type: 'integer',
+                    description:
+                      'How many `period`s the limit covers. Omitted means 1.',
+                    minimum: 1,
+                  },
+                  period: {
+                    type: 'string',
+                    enum: ['day', 'week', 'month', 'year', 'session'],
+                  },
+                },
+              },
+            },
+            even_distribution: {
+              type: 'object',
+              required: ['enabled', 'recurrence_period_days'],
+              properties: {
+                enabled: {
+                  type: 'boolean',
+                },
+                recurrence_period_days: {
+                  type: 'integer',
+                  description:
+                    'Days over which impressions are spread evenly. Always required when `even_distribution` is sent.',
+                  minimum: 1,
+                },
+              },
+            },
+          },
+        },
+      },
+      {
+        name: 'dismissible',
+        required: false,
+        aliases: ['dismissible'],
+        type: 'boolean',
+        nullable: false,
+      },
+      {
+        name: 'snoozable',
+        required: false,
+        aliases: ['snoozable'],
+        type: 'boolean',
+        nullable: false,
+      },
+      {
+        name: 'snoozable_on_all_steps',
+        required: false,
+        aliases: ['snoozable-on-all-steps', 'snoozable_on_all_steps'],
+        type: 'boolean',
+        nullable: false,
+      },
+      {
+        name: 'snooze_duration',
+        required: false,
+        aliases: ['snooze-duration', 'snooze_duration'],
+        type: 'object',
+        nullable: false,
+        description: 'How long a snooze lasts.',
+        schema: {
+          type: 'object',
+          required: ['interval', 'value'],
+          properties: {
+            interval: {
+              type: 'string',
+              enum: ['hour', 'day', 'week'],
+            },
+            value: {
+              type: 'number',
+              description: 'Number of intervals.',
+              exclusiveMinimum: 0,
+            },
+          },
+        },
+      },
+      {
+        name: 'snooze_label',
+        required: false,
+        aliases: ['snooze-label', 'snooze_label'],
+        type: 'string',
+        nullable: false,
+        description: 'Snooze button label.',
+      },
+      {
+        name: 'template_source',
+        required: false,
+        aliases: ['template-source', 'template_source'],
+        type: 'string',
+        nullable: false,
+      },
+      {
+        name: 'show_step_counter',
+        required: false,
+        aliases: ['show-step-counter', 'show_step_counter'],
+        type: 'boolean',
+        nullable: false,
+      },
+      {
+        name: 'step_counter_format',
+        required: false,
+        aliases: ['step-counter-format', 'step_counter_format'],
+        type: 'string',
+        nullable: false,
+        enum: ['numeric', 'verbose'],
+        description: '`numeric` shows "1/3"; `verbose` shows "Step 1 of 3".',
+      },
+      {
+        name: 'tags',
+        required: false,
+        aliases: ['tags'],
+        type: 'array',
+        nullable: false,
+        items: {
+          type: 'string',
+        },
+      },
+      {
+        name: 'variants',
+        required: false,
+        aliases: ['variants'],
+        type: 'array',
+        nullable: false,
+        items: {
+          type: 'object',
+          description:
+            'Variant payload on update. `id` names an existing variant. `variant` may be\nomitted; when sent it must equal the stored key. An entry that carries only\n`id` and `translations` is translation-only: a list made of\ntranslation-only entries may name a subset of the variants. Any other\nfield on any entry makes it a content update, which must list every\nvariant.\n',
+          properties: {
+            id: {
+              type: 'string',
+            },
+            variant: {
+              type: 'string',
+              description:
+                "Variant key within the nudge: lowercase letters, digits, `-` and `_`.\nKeys must be unique. `off` is reserved, and `control` can't be given to\na new variant.\n",
+              pattern: '^[a-z0-9_-]+$',
+            },
+            display_title: {
+              type: 'string',
+              description:
+                'Variant title. Omit it to leave it unchanged; `null` is rejected.',
+            },
+            display_description: {
+              type: ['string', 'null'],
+            },
+            snooze_label: {
+              type: 'string',
+              description:
+                'Snooze button label for this variant. Omit it to leave it unchanged; `null` is rejected.',
+              maxLength: 255,
+            },
+            done_label: {
+              type: 'string',
+              description:
+                "Label of the last step's button. Omit it to leave it unchanged; `null` is rejected.",
+              maxLength: 255,
+            },
+            steps: {
+              type: 'array',
+              minItems: 1,
+              items: {
+                type: 'object',
+                description:
+                  "Step payload on create/update. `id` is optional — omit for new steps; include\nwhen updating an existing step row. A negative `id` is a step added to a\npublished guide or survey's draft that has not been published yet.\n",
+                properties: {
+                  id: {
+                    type: 'string',
+                  },
+                  title: {
+                    type: 'string',
+                    description:
+                      'Step title. Omit it to leave it unchanged; `null` is rejected.',
+                    maxLength: 255,
+                  },
+                  form_factor: {
+                    description:
+                      "Step layout. `type` selects it. Every form factor also accepts\n`zIndexOverride` (number or null) and `textAnimation` (`typewriter`).\nModal, popover, pin, tooltip, and card accept the step layout keys\n`layout`, `mediaPosition`, `contentAlignment`, `titleAlignment`, and\n`footerLayout`; banner and checklist accept a narrower set. Tooltips and cards can't be snoozed.\n",
+                    oneOf: [
+                      {
+                        type: 'object',
+                        required: ['type'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'modal',
+                          },
+                          position: {
+                            type: 'string',
+                            description:
+                              'Where a modal or popover sits in the viewport.',
+                            enum: [
+                              'top-left',
+                              'top-center',
+                              'top-right',
+                              'bottom-left',
+                              'bottom-center',
+                              'bottom-right',
+                              'left-center',
+                              'right-center',
+                              'center',
+                            ],
+                          },
+                          canClickOutsideToClose: {
+                            type: 'boolean',
+                          },
+                          fullWidthModal: {
+                            type: 'boolean',
+                          },
+                          layout: {
+                            type: 'string',
+                            description:
+                              'Arrangement of media and text in the step.',
+                            enum: [
+                              'classic',
+                              'vertical',
+                              'showcase',
+                              'horizontal',
+                            ],
+                          },
+                          mediaPosition: {
+                            type: 'string',
+                            description:
+                              'Media side for the `horizontal` layout.',
+                            enum: ['left', 'right'],
+                          },
+                          contentAlignment: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                          titleAlignment: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                          footerLayout: {
+                            type: 'string',
+                            description: "Arrangement of the step's buttons.",
+                            enum: ['classic', 'split', 'centered', 'stacked'],
+                          },
+                        },
+                      },
+                      {
+                        type: 'object',
+                        required: ['type', 'position'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'popover',
+                          },
+                          position: {
+                            type: 'string',
+                            description:
+                              'Where a modal or popover sits in the viewport.',
+                            enum: [
+                              'top-left',
+                              'top-center',
+                              'top-right',
+                              'bottom-left',
+                              'bottom-center',
+                              'bottom-right',
+                              'left-center',
+                              'right-center',
+                              'center',
+                            ],
+                          },
+                          layout: {
+                            type: 'string',
+                            description:
+                              'Arrangement of media and text in the step.',
+                            enum: [
+                              'classic',
+                              'vertical',
+                              'showcase',
+                              'horizontal',
+                            ],
+                          },
+                          mediaPosition: {
+                            type: 'string',
+                            description:
+                              'Media side for the `horizontal` layout.',
+                            enum: ['left', 'right'],
+                          },
+                          contentAlignment: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                          titleAlignment: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                          footerLayout: {
+                            type: 'string',
+                            description: "Arrangement of the step's buttons.",
+                            enum: ['classic', 'split', 'centered', 'stacked'],
+                          },
+                        },
+                      },
+                      {
+                        type: 'object',
+                        required: ['type', 'position', 'placement', 'sticky'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'banner',
+                          },
+                          position: {
+                            type: 'string',
+                            enum: ['top', 'bottom'],
+                          },
+                          placement: {
+                            type: 'string',
+                            enum: ['default', 'overlay'],
+                          },
+                          sticky: {
+                            type: 'boolean',
+                            description:
+                              'Keep the banner on screen while the page scrolls.',
+                          },
+                          layout: {
+                            type: 'string',
+                            enum: ['classic', 'vertical'],
+                          },
+                          footerLayout: {
+                            type: 'string',
+                            const: 'classic',
+                          },
+                          contentAlignment: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                          titleAlignment: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                        },
+                      },
+                      {
+                        type: 'object',
+                        required: ['type', 'anchor'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'pin',
+                          },
+                          anchor: {
+                            type: 'string',
+                            description: 'CSS selector the pin attaches to.',
+                          },
+                          anchorSelector: {
+                            type: 'object',
+                            description:
+                              'Richer element match used alongside `anchor`.',
+                            required: ['selector', 'text', 'tag', 'attributes'],
+                            properties: {
+                              selector: {
+                                type: 'string',
+                              },
+                              text: {
+                                type: 'string',
+                                description: 'Visible text of the element.',
+                              },
+                              tag: {
+                                type: 'string',
+                                description: 'HTML tag name.',
+                              },
+                              attributes: {
+                                type: 'object',
+                              },
+                              strategy: {
+                                type: 'string',
+                                enum: ['strict', 'fallback', 'selector_only'],
+                              },
+                            },
+                          },
+                          position: {
+                            type: 'string',
+                            enum: ['auto', 'top', 'bottom', 'left', 'right'],
+                          },
+                          alignment: {
+                            type: 'string',
+                            enum: ['center', 'top', 'bottom', 'left', 'right'],
+                          },
+                          offset: {
+                            type: 'object',
+                            description: 'Both `x` and `y` are required.',
+                            required: ['x', 'y'],
+                            properties: {
+                              x: {
+                                type: 'string',
+                                description: 'CSS length, for example `0px`.',
+                              },
+                              y: {
+                                type: 'string',
+                                description: 'CSS length, for example `0px`.',
+                              },
+                            },
+                          },
+                          pointer: {
+                            type: 'object',
+                            required: ['type'],
+                            properties: {
+                              type: {
+                                type: 'string',
+                                enum: ['beacon', 'arrow'],
+                              },
+                            },
+                          },
+                          isOpenByDefault: {
+                            type: 'boolean',
+                          },
+                          openOnHover: {
+                            type: 'boolean',
+                          },
+                          isShowingMask: {
+                            type: 'boolean',
+                            description: 'Dim the rest of the page.',
+                          },
+                          canClickOutsideToClose: {
+                            type: 'boolean',
+                          },
+                          advanceTrigger: {
+                            type: 'string',
+                            description:
+                              'CSS selector whose click advances to the next step.',
+                          },
+                          disableAutoAdvanceOnClick: {
+                            type: 'boolean',
+                          },
+                          skipIfNotFound: {
+                            type: 'boolean',
+                            description:
+                              'Skip the step when the anchor is missing.',
+                          },
+                        },
+                      },
+                      {
+                        type: 'object',
+                        required: ['type', 'anchor', 'showOn', 'marker'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'tooltip',
+                          },
+                          anchor: {
+                            type: 'string',
+                            description:
+                              'CSS selector the tooltip attaches to.',
+                          },
+                          showOn: {
+                            type: 'string',
+                            enum: ['hover', 'click'],
+                          },
+                          marker: {
+                            description:
+                              'The marker users hover or click to open the tooltip. Every marker type\nalso accepts `width` (number) and `elementIsMarker` (boolean).\n',
+                            oneOf: [
+                              {
+                                type: 'object',
+                                required: ['type', 'positioning'],
+                                properties: {
+                                  type: {
+                                    type: 'string',
+                                    const: 'beacon',
+                                  },
+                                  positioning: {
+                                    type: 'object',
+                                    required: ['position', 'offset'],
+                                    properties: {
+                                      position: {
+                                        type: 'string',
+                                        enum: [
+                                          'left',
+                                          'right',
+                                          'inline_left',
+                                          'inline_right',
+                                        ],
+                                      },
+                                      offset: {
+                                        type: 'object',
+                                        description:
+                                          'Both `x` and `y` are required.',
+                                        required: ['x', 'y'],
+                                        properties: {
+                                          x: {
+                                            type: 'string',
+                                            description:
+                                              'CSS length, for example `0px`.',
+                                          },
+                                          y: {
+                                            type: 'string',
+                                            description:
+                                              'CSS length, for example `0px`.',
+                                          },
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              },
+                              {
+                                type: 'object',
+                                required: ['type', 'icon', 'positioning'],
+                                properties: {
+                                  type: {
+                                    type: 'string',
+                                    const: 'icon',
+                                  },
+                                  icon: {
+                                    type: 'string',
+                                    enum: [
+                                      'helpCircle',
+                                      'helpSquare',
+                                      'infoCircle',
+                                      'bookClosed',
+                                      'lightBulb',
+                                      'lightning',
+                                    ],
+                                  },
+                                  positioning: {
+                                    type: 'object',
+                                    required: ['position', 'offset'],
+                                    properties: {
+                                      position: {
+                                        type: 'string',
+                                        enum: [
+                                          'left',
+                                          'right',
+                                          'inline_left',
+                                          'inline_right',
+                                        ],
+                                      },
+                                      offset: {
+                                        type: 'object',
+                                        description:
+                                          'Both `x` and `y` are required.',
+                                        required: ['x', 'y'],
+                                        properties: {
+                                          x: {
+                                            type: 'string',
+                                            description:
+                                              'CSS length, for example `0px`.',
+                                          },
+                                          y: {
+                                            type: 'string',
+                                            description:
+                                              'CSS length, for example `0px`.',
+                                          },
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              },
+                              {
+                                type: 'object',
+                                required: ['type', 'source', 'positioning'],
+                                properties: {
+                                  type: {
+                                    type: 'string',
+                                    const: 'image',
+                                  },
+                                  source: {
+                                    type: 'string',
+                                    description: 'Image URL.',
+                                  },
+                                  positioning: {
+                                    type: 'object',
+                                    required: ['position', 'offset'],
+                                    properties: {
+                                      position: {
+                                        type: 'string',
+                                        enum: [
+                                          'left',
+                                          'right',
+                                          'inline_left',
+                                          'inline_right',
+                                        ],
+                                      },
+                                      offset: {
+                                        type: 'object',
+                                        description:
+                                          'Both `x` and `y` are required.',
+                                        required: ['x', 'y'],
+                                        properties: {
+                                          x: {
+                                            type: 'string',
+                                            description:
+                                              'CSS length, for example `0px`.',
+                                          },
+                                          y: {
+                                            type: 'string',
+                                            description:
+                                              'CSS length, for example `0px`.',
+                                          },
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              },
+                            ],
+                          },
+                          anchorSelector: {
+                            type: 'object',
+                            description:
+                              'Richer element match used alongside `anchor`.',
+                            required: ['selector', 'text', 'tag', 'attributes'],
+                            properties: {
+                              selector: {
+                                type: 'string',
+                              },
+                              text: {
+                                type: 'string',
+                                description: 'Visible text of the element.',
+                              },
+                              tag: {
+                                type: 'string',
+                                description: 'HTML tag name.',
+                              },
+                              attributes: {
+                                type: 'object',
+                              },
+                              strategy: {
+                                type: 'string',
+                                enum: ['strict', 'fallback', 'selector_only'],
+                              },
+                            },
+                          },
+                          pointer: {
+                            type: 'object',
+                            required: ['type'],
+                            properties: {
+                              type: {
+                                type: 'string',
+                                enum: ['arrow', 'none'],
+                              },
+                            },
+                          },
+                        },
+                      },
+                      {
+                        type: 'object',
+                        required: ['type', 'anchor', 'position'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'card',
+                          },
+                          anchor: {
+                            type: 'string',
+                            description: 'CSS selector the card attaches to.',
+                          },
+                          position: {
+                            type: 'string',
+                            enum: [
+                              'prepend',
+                              'append',
+                              'replace',
+                              'before',
+                              'after',
+                            ],
+                          },
+                          anchorSelector: {
+                            type: 'object',
+                            description:
+                              'Richer element match used alongside `anchor`.',
+                            required: ['selector', 'text', 'tag', 'attributes'],
+                            properties: {
+                              selector: {
+                                type: 'string',
+                              },
+                              text: {
+                                type: 'string',
+                                description: 'Visible text of the element.',
+                              },
+                              tag: {
+                                type: 'string',
+                                description: 'HTML tag name.',
+                              },
+                              attributes: {
+                                type: 'object',
+                              },
+                              strategy: {
+                                type: 'string',
+                                enum: ['strict', 'fallback', 'selector_only'],
+                              },
+                            },
+                          },
+                          alignment: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                          cardWidth: {
+                            type: 'object',
+                            required: ['type'],
+                            properties: {
+                              type: {
+                                type: 'string',
+                                enum: ['auto', 'fixed', 'full'],
+                              },
+                              value: {
+                                type: 'number',
+                                description: 'Pixels, used with `fixed`.',
+                              },
+                            },
+                          },
+                          cardHeight: {
+                            type: 'object',
+                            required: ['type'],
+                            properties: {
+                              type: {
+                                type: 'string',
+                                enum: ['auto', 'fixed', 'full'],
+                              },
+                              value: {
+                                type: 'number',
+                                description: 'Pixels, used with `fixed`.',
+                              },
+                            },
+                          },
+                          cardMargin: {
+                            type: 'object',
+                            required: ['top', 'right', 'bottom', 'left'],
+                            properties: {
+                              top: {
+                                type: 'number',
+                              },
+                              right: {
+                                type: 'number',
+                              },
+                              bottom: {
+                                type: 'number',
+                              },
+                              left: {
+                                type: 'number',
+                              },
+                            },
+                          },
+                        },
+                      },
+                      {
+                        type: 'object',
+                        required: ['type'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'checklist',
+                          },
+                          layout: {
+                            type: 'string',
+                            const: 'classic',
+                          },
+                          footerLayout: {
+                            type: 'string',
+                            const: 'classic',
+                          },
+                        },
+                      },
+                    ],
+                  },
+                  content: {
+                    type: 'array',
+                    description:
+                      "The step body: content blocks rendered top to bottom, below the step\n`title`. `meta` keys are camelCase. Keep a block's existing `uuid` when\nyou edit it, because survey responses are keyed by it; a block sent\nwithout one (or with `null`) is given one on save. To change one block,\nsend the step's whole `content` array back with that block edited. Send\n`[]` for an empty step, not `null`.\n\nA step can have at most one `markdown` block, one `image` or one `video`\n(not both), two buttons, ten survey questions, and ten `survey_hidden`\nfields. Survey question blocks are only allowed in surveys, and only on\nsteps with the `classic` or `vertical` layout. A checklist item can have\nat most one button. A snooze button needs the variant's `snooze_label`.\n",
+                    items: {
+                      description:
+                        'One content block. `type` selects the block and the shape of `meta`.',
+                      oneOf: [
+                        {
+                          type: 'object',
+                          description: 'Body text.',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              const: 'markdown',
+                            },
+                            meta: {
+                              type: 'object',
+                              required: ['value'],
+                              properties: {
+                                value: {
+                                  type: 'string',
+                                  description:
+                                    'Markdown text. Inline HTML is allowed and is sanitized on save.',
+                                },
+                                alignment: {
+                                  type: 'string',
+                                  enum: ['start', 'center', 'end'],
+                                },
+                                textAnimation: {
+                                  type: 'string',
+                                  const: 'typewriter',
+                                },
+                              },
+                            },
+                          },
+                        },
+                        {
+                          type: 'object',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              const: 'image',
+                            },
+                            meta: {
+                              type: 'object',
+                              required: ['src', 'filename', 'size'],
+                              properties: {
+                                src: {
+                                  type: 'string',
+                                  description: 'Image URL.',
+                                },
+                                filename: {
+                                  type: 'string',
+                                },
+                                size: {
+                                  type: 'string',
+                                },
+                                altText: {
+                                  type: 'string',
+                                },
+                                style: {
+                                  type: 'object',
+                                  properties: {
+                                    scale: {
+                                      type: 'string',
+                                    },
+                                    radius: {
+                                      type: 'string',
+                                    },
+                                    fit: {
+                                      type: 'string',
+                                      enum: ['cover', 'contain'],
+                                    },
+                                    height: {
+                                      type: 'string',
+                                    },
+                                  },
+                                },
+                                action: {
+                                  type: 'object',
+                                  description:
+                                    'Optional link opened when the image is clicked. No other action type is allowed.',
+                                  required: ['type', 'value'],
+                                  properties: {
+                                    type: {
+                                      type: 'string',
+                                      const: 'link',
+                                    },
+                                    value: {
+                                      type: 'string',
+                                      description: 'URL to open.',
+                                    },
+                                    operation: {
+                                      type: 'string',
+                                      enum: ['self', 'blank', 'router'],
+                                    },
+                                  },
+                                },
+                              },
+                            },
+                          },
+                        },
+                        {
+                          type: 'object',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              const: 'video',
+                            },
+                            meta: {
+                              type: 'object',
+                              required: ['type', 'src'],
+                              properties: {
+                                type: {
+                                  type: 'string',
+                                  const: 'url',
+                                },
+                                src: {
+                                  type: 'string',
+                                  description:
+                                    'Video URL, for example a YouTube, Vimeo or Loom link.',
+                                },
+                                style: {
+                                  type: 'object',
+                                  properties: {
+                                    radius: {
+                                      type: 'string',
+                                    },
+                                  },
+                                },
+                              },
+                            },
+                          },
+                        },
+                        {
+                          type: 'object',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              const: 'button',
+                            },
+                            meta: {
+                              type: 'object',
+                              properties: {
+                                label: {
+                                  type: 'string',
+                                },
+                                buttonType: {
+                                  type: 'string',
+                                  enum: ['primary', 'secondary', 'snooze'],
+                                },
+                                action: {
+                                  type: 'object',
+                                  required: ['type'],
+                                  properties: {
+                                    type: {
+                                      type: 'string',
+                                      description:
+                                        "Common actions:\n- `step_forward`, `step_back`: go to the next or previous step.\n- `complete`: finish the guide or survey.\n- `dismiss`: close it.\n- `snooze`: hide it for a while, with optional `interval` (`hour`, `day`, `week`) and `value`.\n- `go_to_step`: jump to a step. `value` is the 0-based position of the step in the variant's `steps`, not its id.\n- `link`: open the URL in `value`; `operation` is `self` (same tab), `blank` (new tab) or `router`.\n- `nudge`: start another guide or survey. `value` is its numeric id, and `productType` is `guide` or `survey`.\n- `no_action`: no action of its own. The button still advances: to the next step, or on the last step it finishes the guide or survey. The dashboard's survey templates use it for the submit button. It does not keep the user on the step; `stay_on_step` does.\n\nButtons built in the dashboard can also use `stay_on_step`,\n`click` (`value` is a CSS selector), `callback`, `app_review`,\n`open_resource_center`, `open_ai_assistant`, `open_chat`, `document`,\n`video`, and `use_conditional_logic`. Send those back unchanged.\n",
+                                    },
+                                  },
+                                },
+                                grow: {
+                                  type: 'boolean',
+                                  description:
+                                    'Stretch the button to fill the footer row.',
+                                },
+                                width: {
+                                  type: 'string',
+                                  description: 'CSS width, for example `100%`.',
+                                },
+                                actions: {
+                                  type: 'object',
+                                  description:
+                                    'Optional action sequence the dashboard writes for buttons with side\neffects: `{type: "action_sequence", navigation: <action>, effects: [<action>]}`.\nWhen present, the SDK runs it instead of `action`, so update both or\nneither.\n',
+                                },
+                              },
+                            },
+                          },
+                        },
+                        {
+                          type: 'object',
+                          description:
+                            'Free-text survey question. Put the question itself in a `markdown` block or the step `title`.',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              description:
+                                '`survey_text` is a multi-line answer; `survey_text_short` is a single line.',
+                              enum: ['survey_text', 'survey_text_short'],
+                            },
+                            meta: {
+                              type: 'object',
+                              required: ['prompt'],
+                              properties: {
+                                prompt: {
+                                  type: 'string',
+                                  description:
+                                    'Placeholder shown in the empty answer field. Required; send `""` for none.',
+                                },
+                                label: {
+                                  type: 'string',
+                                },
+                                ariaLabel: {
+                                  type: 'string',
+                                },
+                                prefill: {
+                                  type: 'object',
+                                  description: '`survey_text_short` only.',
+                                  required: ['enabled', 'userProperty'],
+                                  properties: {
+                                    enabled: {
+                                      type: 'boolean',
+                                    },
+                                    userProperty: {
+                                      type: 'string',
+                                      description:
+                                        'User property whose value fills the answer.',
+                                    },
+                                  },
+                                },
+                                validation: {
+                                  type: 'object',
+                                  properties: {
+                                    required: {
+                                      type: 'object',
+                                      required: ['value'],
+                                      properties: {
+                                        value: {
+                                          type: 'boolean',
+                                        },
+                                        message: {
+                                          type: ['string', 'null'],
+                                          description:
+                                            'Error shown when a required question is left empty. Required when `value` is `true`.',
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              },
+                            },
+                          },
+                        },
+                        {
+                          type: 'object',
+                          description: 'Multiple-choice survey question.',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              const: 'survey_list',
+                            },
+                            meta: {
+                              type: 'object',
+                              required: ['options', 'listType', 'displayType'],
+                              properties: {
+                                options: {
+                                  type: 'array',
+                                  items: {
+                                    type: 'string',
+                                  },
+                                },
+                                listType: {
+                                  type: 'string',
+                                  enum: ['single', 'multiple'],
+                                },
+                                displayType: {
+                                  type: 'string',
+                                  enum: ['list', 'dropdown', 'grid'],
+                                },
+                                isOrderRandom: {
+                                  type: 'boolean',
+                                },
+                                otherOption: {
+                                  type: 'object',
+                                  required: [
+                                    'enabled',
+                                    'label',
+                                    'placeholderLabel',
+                                  ],
+                                  properties: {
+                                    enabled: {
+                                      type: 'boolean',
+                                    },
+                                    label: {
+                                      type: 'string',
+                                    },
+                                    placeholderLabel: {
+                                      type: 'string',
+                                    },
+                                  },
+                                },
+                                label: {
+                                  type: 'string',
+                                },
+                                validation: {
+                                  type: 'object',
+                                  properties: {
+                                    required: {
+                                      type: 'object',
+                                      required: ['value'],
+                                      properties: {
+                                        value: {
+                                          type: 'boolean',
+                                        },
+                                        message: {
+                                          type: ['string', 'null'],
+                                          description:
+                                            'Error shown when a required question is left empty. Required when `value` is `true`.',
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              },
+                            },
+                          },
+                        },
+                        {
+                          type: 'object',
+                          description: 'Rating survey question.',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              const: 'survey_rating',
+                            },
+                            meta: {
+                              type: 'object',
+                              required: [
+                                'type',
+                                'options',
+                                'lowerLabel',
+                                'upperLabel',
+                              ],
+                              properties: {
+                                type: {
+                                  type: 'string',
+                                  description:
+                                    '`nps` is a 0–10 scale and takes `options: 10`.',
+                                  enum: ['stars', 'numbers', 'emojis', 'nps'],
+                                },
+                                options: {
+                                  type: 'integer',
+                                  description:
+                                    'Number of choices on the scale. Allowed values depend on `type`:\n`stars` 3 or 5, `numbers` 3, 5, 7 or 10, `emojis` 2, 3 or 5, and\n`nps` 10.\n',
+                                },
+                                emojis: {
+                                  type: 'array',
+                                  description:
+                                    'Exactly one emoji per option. Required when `type` is `emojis`.',
+                                  items: {
+                                    type: 'string',
+                                  },
+                                },
+                                lowerLabel: {
+                                  type: 'string',
+                                },
+                                upperLabel: {
+                                  type: 'string',
+                                },
+                                label: {
+                                  type: 'string',
+                                },
+                                validation: {
+                                  type: 'object',
+                                  properties: {
+                                    required: {
+                                      type: 'object',
+                                      required: ['value'],
+                                      properties: {
+                                        value: {
+                                          type: 'boolean',
+                                        },
+                                        message: {
+                                          type: ['string', 'null'],
+                                          description:
+                                            'Error shown when a required question is left empty. Required when `value` is `true`.',
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              },
+                            },
+                          },
+                        },
+                        {
+                          type: 'object',
+                          description:
+                            'Not shown to the user. Adds a value to each survey response.',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              const: 'survey_hidden',
+                            },
+                            meta: {
+                              type: 'object',
+                              required: ['label', 'source'],
+                              properties: {
+                                label: {
+                                  type: 'string',
+                                },
+                                source: {
+                                  oneOf: [
+                                    {
+                                      type: 'object',
+                                      required: ['type', 'value'],
+                                      properties: {
+                                        type: {
+                                          type: 'string',
+                                          const: 'static',
+                                        },
+                                        value: {
+                                          type: 'string',
+                                          description: 'The value to record.',
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      required: ['type', 'property'],
+                                      properties: {
+                                        type: {
+                                          type: 'string',
+                                          const: 'event_property',
+                                        },
+                                        property: {
+                                          type: 'string',
+                                          description:
+                                            'Property of the event that triggered the survey.',
+                                        },
+                                      },
+                                    },
+                                  ],
+                                },
+                              },
+                            },
+                          },
+                        },
+                      ],
+                    },
+                  },
+                  content_v2: {
+                    description:
+                      "Block-builder layout: a tree of `layout` containers whose `children`\nare containers or content blocks, including the step's `title` block.\nReturned only on steps built in the block builder; when present, the\ndashboard and SDK render this tree, not `title` and `content`.\n\nOn update, only accepted on resources that already have a step with a\ntree; a flat-only guide or survey can't be converted through the API.\nOn create, any step may take one, so a resource read with `content_v2`\ncan be copied. Block `uuid`s must be unique within the step. Keep a block's\nexisting `uuid` when you edit it, because survey responses are keyed by\nit; a block sent without one is given one on save. The saved tree is\nnormalized to the shape the block builder saves, and the step title is\ntaken from its `title` block. On a step with a tree, send `title` and\n`content` only together with `content_v2`. Not supported on banner or\nchecklist steps or on mobile platforms. `null` switches the step back\nto `content`.\n",
+                    oneOf: [
+                      {
+                        type: 'object',
+                        description:
+                          'A block-builder container. `children` are containers or content blocks,\nplus the `title` and `step_counter` blocks that only exist in trees.\n',
+                        required: ['type', 'children'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'layout',
+                          },
+                          children: {
+                            type: 'array',
+                            items: {
+                              oneOf: [
+                                {
+                                  type: 'object',
+                                  description:
+                                    'A block-builder container. `children` are containers or content blocks,\nplus the `title` and `step_counter` blocks that only exist in trees.\n',
+                                },
+                                {
+                                  description:
+                                    'One content block. `type` selects the block and the shape of `meta`.',
+                                  oneOf: [
+                                    {
+                                      type: 'object',
+                                      description: 'Body text.',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          const: 'markdown',
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          required: ['value'],
+                                          properties: {
+                                            value: {
+                                              type: 'string',
+                                              description:
+                                                'Markdown text. Inline HTML is allowed and is sanitized on save.',
+                                            },
+                                            alignment: {
+                                              type: 'string',
+                                              enum: ['start', 'center', 'end'],
+                                            },
+                                            textAnimation: {
+                                              type: 'string',
+                                              const: 'typewriter',
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          const: 'image',
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          required: ['src', 'filename', 'size'],
+                                          properties: {
+                                            src: {
+                                              type: 'string',
+                                              description: 'Image URL.',
+                                            },
+                                            filename: {
+                                              type: 'string',
+                                            },
+                                            size: {
+                                              type: 'string',
+                                            },
+                                            altText: {
+                                              type: 'string',
+                                            },
+                                            style: {
+                                              type: 'object',
+                                              properties: {
+                                                scale: {
+                                                  type: 'string',
+                                                },
+                                                radius: {
+                                                  type: 'string',
+                                                },
+                                                fit: {
+                                                  type: 'string',
+                                                  enum: ['cover', 'contain'],
+                                                },
+                                                height: {
+                                                  type: 'string',
+                                                },
+                                              },
+                                            },
+                                            action: {
+                                              type: 'object',
+                                              description:
+                                                'Optional link opened when the image is clicked. No other action type is allowed.',
+                                              required: ['type', 'value'],
+                                              properties: {
+                                                type: {
+                                                  type: 'string',
+                                                  const: 'link',
+                                                },
+                                                value: {
+                                                  type: 'string',
+                                                  description: 'URL to open.',
+                                                },
+                                                operation: {
+                                                  type: 'string',
+                                                  enum: [
+                                                    'self',
+                                                    'blank',
+                                                    'router',
+                                                  ],
+                                                },
+                                              },
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          const: 'video',
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          required: ['type', 'src'],
+                                          properties: {
+                                            type: {
+                                              type: 'string',
+                                              const: 'url',
+                                            },
+                                            src: {
+                                              type: 'string',
+                                              description:
+                                                'Video URL, for example a YouTube, Vimeo or Loom link.',
+                                            },
+                                            style: {
+                                              type: 'object',
+                                              properties: {
+                                                radius: {
+                                                  type: 'string',
+                                                },
+                                              },
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          const: 'button',
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          properties: {
+                                            label: {
+                                              type: 'string',
+                                            },
+                                            buttonType: {
+                                              type: 'string',
+                                              enum: [
+                                                'primary',
+                                                'secondary',
+                                                'snooze',
+                                              ],
+                                            },
+                                            action: {
+                                              type: 'object',
+                                              required: ['type'],
+                                              properties: {
+                                                type: {
+                                                  type: 'string',
+                                                  description:
+                                                    "Common actions:\n- `step_forward`, `step_back`: go to the next or previous step.\n- `complete`: finish the guide or survey.\n- `dismiss`: close it.\n- `snooze`: hide it for a while, with optional `interval` (`hour`, `day`, `week`) and `value`.\n- `go_to_step`: jump to a step. `value` is the 0-based position of the step in the variant's `steps`, not its id.\n- `link`: open the URL in `value`; `operation` is `self` (same tab), `blank` (new tab) or `router`.\n- `nudge`: start another guide or survey. `value` is its numeric id, and `productType` is `guide` or `survey`.\n- `no_action`: no action of its own. The button still advances: to the next step, or on the last step it finishes the guide or survey. The dashboard's survey templates use it for the submit button. It does not keep the user on the step; `stay_on_step` does.\n\nButtons built in the dashboard can also use `stay_on_step`,\n`click` (`value` is a CSS selector), `callback`, `app_review`,\n`open_resource_center`, `open_ai_assistant`, `open_chat`, `document`,\n`video`, and `use_conditional_logic`. Send those back unchanged.\n",
+                                                },
+                                              },
+                                            },
+                                            grow: {
+                                              type: 'boolean',
+                                              description:
+                                                'Stretch the button to fill the footer row.',
+                                            },
+                                            width: {
+                                              type: 'string',
+                                              description:
+                                                'CSS width, for example `100%`.',
+                                            },
+                                            actions: {
+                                              type: 'object',
+                                              description:
+                                                'Optional action sequence the dashboard writes for buttons with side\neffects: `{type: "action_sequence", navigation: <action>, effects: [<action>]}`.\nWhen present, the SDK runs it instead of `action`, so update both or\nneither.\n',
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      description:
+                                        'Free-text survey question. Put the question itself in a `markdown` block or the step `title`.',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          description:
+                                            '`survey_text` is a multi-line answer; `survey_text_short` is a single line.',
+                                          enum: [
+                                            'survey_text',
+                                            'survey_text_short',
+                                          ],
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          required: ['prompt'],
+                                          properties: {
+                                            prompt: {
+                                              type: 'string',
+                                              description:
+                                                'Placeholder shown in the empty answer field. Required; send `""` for none.',
+                                            },
+                                            label: {
+                                              type: 'string',
+                                            },
+                                            ariaLabel: {
+                                              type: 'string',
+                                            },
+                                            prefill: {
+                                              type: 'object',
+                                              description:
+                                                '`survey_text_short` only.',
+                                              required: [
+                                                'enabled',
+                                                'userProperty',
+                                              ],
+                                              properties: {
+                                                enabled: {
+                                                  type: 'boolean',
+                                                },
+                                                userProperty: {
+                                                  type: 'string',
+                                                  description:
+                                                    'User property whose value fills the answer.',
+                                                },
+                                              },
+                                            },
+                                            validation: {
+                                              type: 'object',
+                                              properties: {
+                                                required: {
+                                                  type: 'object',
+                                                  required: ['value'],
+                                                  properties: {
+                                                    value: {
+                                                      type: 'boolean',
+                                                    },
+                                                    message: {
+                                                      type: ['string', 'null'],
+                                                      description:
+                                                        'Error shown when a required question is left empty. Required when `value` is `true`.',
+                                                    },
+                                                  },
+                                                },
+                                              },
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      description:
+                                        'Multiple-choice survey question.',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          const: 'survey_list',
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          required: [
+                                            'options',
+                                            'listType',
+                                            'displayType',
+                                          ],
+                                          properties: {
+                                            options: {
+                                              type: 'array',
+                                              items: {
+                                                type: 'string',
+                                              },
+                                            },
+                                            listType: {
+                                              type: 'string',
+                                              enum: ['single', 'multiple'],
+                                            },
+                                            displayType: {
+                                              type: 'string',
+                                              enum: [
+                                                'list',
+                                                'dropdown',
+                                                'grid',
+                                              ],
+                                            },
+                                            isOrderRandom: {
+                                              type: 'boolean',
+                                            },
+                                            otherOption: {
+                                              type: 'object',
+                                              required: [
+                                                'enabled',
+                                                'label',
+                                                'placeholderLabel',
+                                              ],
+                                              properties: {
+                                                enabled: {
+                                                  type: 'boolean',
+                                                },
+                                                label: {
+                                                  type: 'string',
+                                                },
+                                                placeholderLabel: {
+                                                  type: 'string',
+                                                },
+                                              },
+                                            },
+                                            label: {
+                                              type: 'string',
+                                            },
+                                            validation: {
+                                              type: 'object',
+                                              properties: {
+                                                required: {
+                                                  type: 'object',
+                                                  required: ['value'],
+                                                  properties: {
+                                                    value: {
+                                                      type: 'boolean',
+                                                    },
+                                                    message: {
+                                                      type: ['string', 'null'],
+                                                      description:
+                                                        'Error shown when a required question is left empty. Required when `value` is `true`.',
+                                                    },
+                                                  },
+                                                },
+                                              },
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      description: 'Rating survey question.',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          const: 'survey_rating',
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          required: [
+                                            'type',
+                                            'options',
+                                            'lowerLabel',
+                                            'upperLabel',
+                                          ],
+                                          properties: {
+                                            type: {
+                                              type: 'string',
+                                              description:
+                                                '`nps` is a 0–10 scale and takes `options: 10`.',
+                                              enum: [
+                                                'stars',
+                                                'numbers',
+                                                'emojis',
+                                                'nps',
+                                              ],
+                                            },
+                                            options: {
+                                              type: 'integer',
+                                              description:
+                                                'Number of choices on the scale. Allowed values depend on `type`:\n`stars` 3 or 5, `numbers` 3, 5, 7 or 10, `emojis` 2, 3 or 5, and\n`nps` 10.\n',
+                                            },
+                                            emojis: {
+                                              type: 'array',
+                                              description:
+                                                'Exactly one emoji per option. Required when `type` is `emojis`.',
+                                              items: {
+                                                type: 'string',
+                                              },
+                                            },
+                                            lowerLabel: {
+                                              type: 'string',
+                                            },
+                                            upperLabel: {
+                                              type: 'string',
+                                            },
+                                            label: {
+                                              type: 'string',
+                                            },
+                                            validation: {
+                                              type: 'object',
+                                              properties: {
+                                                required: {
+                                                  type: 'object',
+                                                  required: ['value'],
+                                                  properties: {
+                                                    value: {
+                                                      type: 'boolean',
+                                                    },
+                                                    message: {
+                                                      type: ['string', 'null'],
+                                                      description:
+                                                        'Error shown when a required question is left empty. Required when `value` is `true`.',
+                                                    },
+                                                  },
+                                                },
+                                              },
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      description:
+                                        'Not shown to the user. Adds a value to each survey response.',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          const: 'survey_hidden',
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          required: ['label', 'source'],
+                                          properties: {
+                                            label: {
+                                              type: 'string',
+                                            },
+                                            source: {
+                                              oneOf: [
+                                                {
+                                                  type: 'object',
+                                                  required: ['type', 'value'],
+                                                  properties: {
+                                                    type: {
+                                                      type: 'string',
+                                                      const: 'static',
+                                                    },
+                                                    value: {
+                                                      type: 'string',
+                                                      description:
+                                                        'The value to record.',
+                                                    },
+                                                  },
+                                                },
+                                                {
+                                                  type: 'object',
+                                                  required: [
+                                                    'type',
+                                                    'property',
+                                                  ],
+                                                  properties: {
+                                                    type: {
+                                                      type: 'string',
+                                                      const: 'event_property',
+                                                    },
+                                                    property: {
+                                                      type: 'string',
+                                                      description:
+                                                        'Property of the event that triggered the survey.',
+                                                    },
+                                                  },
+                                                },
+                                              ],
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                  ],
+                                },
+                                {
+                                  type: 'object',
+                                  description:
+                                    'The step title inside a block-builder tree.',
+                                  required: ['type', 'meta'],
+                                  properties: {
+                                    uuid: {
+                                      type: ['string', 'null'],
+                                    },
+                                    type: {
+                                      type: 'string',
+                                      const: 'title',
+                                    },
+                                    meta: {
+                                      type: 'object',
+                                      required: ['value'],
+                                      properties: {
+                                        value: {
+                                          type: 'string',
+                                        },
+                                        alignment: {
+                                          type: 'string',
+                                          enum: ['start', 'center', 'end'],
+                                        },
+                                        textAnimation: {
+                                          type: 'string',
+                                          const: 'typewriter',
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                                {
+                                  type: 'object',
+                                  description:
+                                    'Shows the step number inside a block-builder tree.',
+                                  required: ['type', 'meta'],
+                                  properties: {
+                                    uuid: {
+                                      type: ['string', 'null'],
+                                    },
+                                    type: {
+                                      type: 'string',
+                                      const: 'step_counter',
+                                    },
+                                    meta: {
+                                      type: 'object',
+                                      properties: {
+                                        format: {
+                                          type: 'string',
+                                          enum: ['numeric', 'verbose'],
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              ],
+                            },
+                          },
+                          id: {
+                            type: 'string',
+                            description:
+                              'Container id, unique within the step.',
+                          },
+                          direction: {
+                            type: 'string',
+                            enum: ['row', 'column'],
+                          },
+                          justify: {
+                            type: 'string',
+                            enum: [
+                              'start',
+                              'center',
+                              'end',
+                              'space-between',
+                              'space-around',
+                            ],
+                          },
+                          align: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                          gap: {
+                            type: 'string',
+                            description: 'CSS length, for example `8px`.',
+                          },
+                          padding: {
+                            type: 'string',
+                          },
+                          margin: {
+                            type: 'string',
+                          },
+                          pinned: {
+                            type: 'boolean',
+                          },
+                          wrap: {
+                            type: 'boolean',
+                          },
+                          overflow: {
+                            type: 'string',
+                            enum: ['auto', 'hidden'],
+                          },
+                          minHeight: {
+                            type: 'string',
+                          },
+                          width: {
+                            type: 'string',
+                          },
+                        },
+                      },
+                      {
+                        type: 'null',
+                      },
+                    ],
+                  },
+                  sort_key: {
+                    type: ['integer', 'null'],
+                    description:
+                      'Ignored on input. Steps are shown in the order of `steps`.',
+                  },
+                },
+              },
+            },
+            translations: {
+              type: 'object',
+              description:
+                'Locale (one of `localization.locales`) to translation key to text.\nMerged into the stored translations: keys you leave out are kept, `null`\nclears a key, and `null` for a locale clears every key in it.\n\nKeys name a field by where it sits in the variant: `display_title`,\n`display_description`, `snooze_label`, `done_label`;\n`steps[<step id>].title`; and block fields as\n`steps[<step id>].blocks[<block uuid>].<field>`, for example\n`content.markdown`, `content.title`, `content.button[primary]`,\n`content.survey_rating.lowerLabel`, or `content.survey_list`. Copy keys\nfrom `translation_status.sources` instead of building them. A key must\nname a field that has default-locale text.\n',
+            },
+          },
+        },
+      },
+      {
+        name: 'latest_version',
+        required: true,
+        aliases: ['latest-version', 'latest_version'],
+        type: 'integer',
+        nullable: false,
+        description:
+          'Expected `latest_version` from the last GET with\n`include_unpublished_changes=true`.\n',
+      },
+    ],
+  },
+  {
+    command: ['surveys', 'list'],
+    method: 'GET',
+    operationId: 'listSurveys',
+    path: '/v1/projects/{project_id}/surveys',
+    requiredScopes: ['surveys:read'],
+    summary: 'List surveys',
+    description:
+      'Returns surveys in the project. Results use the standard Developer API list\nenvelope with cursor pagination (`cursor`, `limit`).\n\nFull-text search (`q`) and custom sort orders are not supported yet.\n',
+    successStatus: 200,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'cursor',
+        in: 'query',
+        required: false,
+        aliases: ['cursor', 'next-cursor', 'next_cursor'],
+        type: 'string',
+        description:
+          'Opaque cursor from `pagination.next_cursor` on the previous response.\nNumeric offsets are capped by the underlying search index (10,000 results\nper query). Well-formed pagination stops before that window; requests whose\ncursor would exceed it return 400 `pagination_not_supported`.\n',
+      },
+      {
+        name: 'limit',
+        in: 'query',
+        required: false,
+        aliases: ['limit'],
+        type: 'integer',
+        description: 'Number of items to return. Defaults to 50, max 200.',
+      },
+      {
+        name: 'platform',
+        in: 'query',
+        required: false,
+        aliases: ['platform'],
+        type: 'string',
+      },
+      {
+        name: 'created_after',
+        in: 'query',
+        required: false,
+        aliases: ['created-after', 'created_after'],
+        type: 'string',
+      },
+      {
+        name: 'created_before',
+        in: 'query',
+        required: false,
+        aliases: ['created-before', 'created_before'],
+        type: 'string',
+      },
+      {
+        name: 'created_by',
+        in: 'query',
+        required: false,
+        aliases: ['created-by', 'created_by'],
+        type: 'string',
+        description: 'Filter by creator email or login id (exact match).',
+      },
+      {
+        name: 'include_archived',
+        in: 'query',
+        required: false,
+        aliases: ['include-archived', 'include_archived'],
+        type: 'boolean',
+      },
+    ],
+    body: [],
+  },
+  {
+    command: ['surveys', 'create'],
+    method: 'POST',
+    operationId: 'createSurvey',
+    path: '/v1/projects/{project_id}/surveys',
+    requiredScopes: ['surveys:write'],
+    summary: 'Create survey',
+    description:
+      'Creates an unpublished draft survey. Publish, schedule, and test\ninstrumentation are not available via API in v1. At most one content\nvariant is accepted on create; the `control` key is reserved.\n',
+    successStatus: 201,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'Idempotency-Key',
+        in: 'header',
+        required: true,
+        aliases: ['idempotency-key'],
+        type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
+      },
+    ],
+    body: [
+      {
+        name: 'title',
+        required: true,
+        aliases: ['title'],
+        type: 'string',
+        nullable: false,
+      },
+      {
+        name: 'description',
+        required: false,
+        aliases: ['description'],
+        type: 'string',
+        nullable: true,
+      },
+      {
+        name: 'platform',
+        required: false,
+        aliases: ['platform'],
+        type: 'string',
+        nullable: false,
+        enum: ['web', 'ios', 'android', 'react-native', 'desktop', 'flutter'],
+        description:
+          'Target platform. Guides and surveys without an explicit platform are\nreturned as `web`.\n',
+      },
+      {
+        name: 'priority',
+        required: false,
+        aliases: ['priority'],
+        type: 'integer',
+        nullable: false,
+      },
+      {
+        name: 'variants',
+        required: false,
+        aliases: ['variants'],
+        type: 'array',
+        nullable: false,
+        items: {
+          type: 'object',
+          description:
+            "Variant payload on create/update. `id` is optional — omit for new variants;\ninclude when updating an existing variant row. A negative `id` is a variant\nadded to a published guide or survey's draft that has not been published yet.\n`variant` key is required. Create doesn't take translations: create the\nguide or survey, then send `translations` with an update.\n",
+          required: ['variant'],
+          properties: {
+            id: {
+              type: 'string',
+            },
+            variant: {
+              type: 'string',
+              description:
+                "Variant key within the nudge: lowercase letters, digits, `-` and `_`.\nKeys must be unique. `off` is reserved, and `control` can't be given to\na new variant.\n",
+              pattern: '^[a-z0-9_-]+$',
+            },
+            display_title: {
+              type: 'string',
+              description:
+                'Variant title. Omit it to leave it unchanged; `null` is rejected.',
+            },
+            display_description: {
+              type: ['string', 'null'],
+            },
+            snooze_label: {
+              type: 'string',
+              description:
+                'Snooze button label for this variant. Omit it to leave it unchanged; `null` is rejected.',
+              maxLength: 255,
+            },
+            done_label: {
+              type: 'string',
+              description:
+                "Label of the last step's button. Omit it to leave it unchanged; `null` is rejected.",
+              maxLength: 255,
+            },
+            steps: {
+              type: 'array',
+              minItems: 1,
+              items: {
+                type: 'object',
+                description:
+                  "Step payload on create/update. `id` is optional — omit for new steps; include\nwhen updating an existing step row. A negative `id` is a step added to a\npublished guide or survey's draft that has not been published yet.\n",
+                properties: {
+                  id: {
+                    type: 'string',
+                  },
+                  title: {
+                    type: 'string',
+                    description:
+                      'Step title. Omit it to leave it unchanged; `null` is rejected.',
+                    maxLength: 255,
+                  },
+                  form_factor: {
+                    description:
+                      "Step layout. `type` selects it. Every form factor also accepts\n`zIndexOverride` (number or null) and `textAnimation` (`typewriter`).\nModal, popover, pin, tooltip, and card accept the step layout keys\n`layout`, `mediaPosition`, `contentAlignment`, `titleAlignment`, and\n`footerLayout`; banner and checklist accept a narrower set. Tooltips and cards can't be snoozed.\n",
+                    oneOf: [
+                      {
+                        type: 'object',
+                        required: ['type'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'modal',
+                          },
+                          position: {
+                            type: 'string',
+                            description:
+                              'Where a modal or popover sits in the viewport.',
+                            enum: [
+                              'top-left',
+                              'top-center',
+                              'top-right',
+                              'bottom-left',
+                              'bottom-center',
+                              'bottom-right',
+                              'left-center',
+                              'right-center',
+                              'center',
+                            ],
+                          },
+                          canClickOutsideToClose: {
+                            type: 'boolean',
+                          },
+                          fullWidthModal: {
+                            type: 'boolean',
+                          },
+                          layout: {
+                            type: 'string',
+                            description:
+                              'Arrangement of media and text in the step.',
+                            enum: [
+                              'classic',
+                              'vertical',
+                              'showcase',
+                              'horizontal',
+                            ],
+                          },
+                          mediaPosition: {
+                            type: 'string',
+                            description:
+                              'Media side for the `horizontal` layout.',
+                            enum: ['left', 'right'],
+                          },
+                          contentAlignment: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                          titleAlignment: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                          footerLayout: {
+                            type: 'string',
+                            description: "Arrangement of the step's buttons.",
+                            enum: ['classic', 'split', 'centered', 'stacked'],
+                          },
+                        },
+                      },
+                      {
+                        type: 'object',
+                        required: ['type', 'position'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'popover',
+                          },
+                          position: {
+                            type: 'string',
+                            description:
+                              'Where a modal or popover sits in the viewport.',
+                            enum: [
+                              'top-left',
+                              'top-center',
+                              'top-right',
+                              'bottom-left',
+                              'bottom-center',
+                              'bottom-right',
+                              'left-center',
+                              'right-center',
+                              'center',
+                            ],
+                          },
+                          layout: {
+                            type: 'string',
+                            description:
+                              'Arrangement of media and text in the step.',
+                            enum: [
+                              'classic',
+                              'vertical',
+                              'showcase',
+                              'horizontal',
+                            ],
+                          },
+                          mediaPosition: {
+                            type: 'string',
+                            description:
+                              'Media side for the `horizontal` layout.',
+                            enum: ['left', 'right'],
+                          },
+                          contentAlignment: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                          titleAlignment: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                          footerLayout: {
+                            type: 'string',
+                            description: "Arrangement of the step's buttons.",
+                            enum: ['classic', 'split', 'centered', 'stacked'],
+                          },
+                        },
+                      },
+                      {
+                        type: 'object',
+                        required: ['type', 'position', 'placement', 'sticky'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'banner',
+                          },
+                          position: {
+                            type: 'string',
+                            enum: ['top', 'bottom'],
+                          },
+                          placement: {
+                            type: 'string',
+                            enum: ['default', 'overlay'],
+                          },
+                          sticky: {
+                            type: 'boolean',
+                            description:
+                              'Keep the banner on screen while the page scrolls.',
+                          },
+                          layout: {
+                            type: 'string',
+                            enum: ['classic', 'vertical'],
+                          },
+                          footerLayout: {
+                            type: 'string',
+                            const: 'classic',
+                          },
+                          contentAlignment: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                          titleAlignment: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                        },
+                      },
+                      {
+                        type: 'object',
+                        required: ['type', 'anchor'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'pin',
+                          },
+                          anchor: {
+                            type: 'string',
+                            description: 'CSS selector the pin attaches to.',
+                          },
+                          anchorSelector: {
+                            type: 'object',
+                            description:
+                              'Richer element match used alongside `anchor`.',
+                            required: ['selector', 'text', 'tag', 'attributes'],
+                            properties: {
+                              selector: {
+                                type: 'string',
+                              },
+                              text: {
+                                type: 'string',
+                                description: 'Visible text of the element.',
+                              },
+                              tag: {
+                                type: 'string',
+                                description: 'HTML tag name.',
+                              },
+                              attributes: {
+                                type: 'object',
+                              },
+                              strategy: {
+                                type: 'string',
+                                enum: ['strict', 'fallback', 'selector_only'],
+                              },
+                            },
+                          },
+                          position: {
+                            type: 'string',
+                            enum: ['auto', 'top', 'bottom', 'left', 'right'],
+                          },
+                          alignment: {
+                            type: 'string',
+                            enum: ['center', 'top', 'bottom', 'left', 'right'],
+                          },
+                          offset: {
+                            type: 'object',
+                            description: 'Both `x` and `y` are required.',
+                            required: ['x', 'y'],
+                            properties: {
+                              x: {
+                                type: 'string',
+                                description: 'CSS length, for example `0px`.',
+                              },
+                              y: {
+                                type: 'string',
+                                description: 'CSS length, for example `0px`.',
+                              },
+                            },
+                          },
+                          pointer: {
+                            type: 'object',
+                            required: ['type'],
+                            properties: {
+                              type: {
+                                type: 'string',
+                                enum: ['beacon', 'arrow'],
+                              },
+                            },
+                          },
+                          isOpenByDefault: {
+                            type: 'boolean',
+                          },
+                          openOnHover: {
+                            type: 'boolean',
+                          },
+                          isShowingMask: {
+                            type: 'boolean',
+                            description: 'Dim the rest of the page.',
+                          },
+                          canClickOutsideToClose: {
+                            type: 'boolean',
+                          },
+                          advanceTrigger: {
+                            type: 'string',
+                            description:
+                              'CSS selector whose click advances to the next step.',
+                          },
+                          disableAutoAdvanceOnClick: {
+                            type: 'boolean',
+                          },
+                          skipIfNotFound: {
+                            type: 'boolean',
+                            description:
+                              'Skip the step when the anchor is missing.',
+                          },
+                        },
+                      },
+                      {
+                        type: 'object',
+                        required: ['type', 'anchor', 'showOn', 'marker'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'tooltip',
+                          },
+                          anchor: {
+                            type: 'string',
+                            description:
+                              'CSS selector the tooltip attaches to.',
+                          },
+                          showOn: {
+                            type: 'string',
+                            enum: ['hover', 'click'],
+                          },
+                          marker: {
+                            description:
+                              'The marker users hover or click to open the tooltip. Every marker type\nalso accepts `width` (number) and `elementIsMarker` (boolean).\n',
+                            oneOf: [
+                              {
+                                type: 'object',
+                                required: ['type', 'positioning'],
+                                properties: {
+                                  type: {
+                                    type: 'string',
+                                    const: 'beacon',
+                                  },
+                                  positioning: {
+                                    type: 'object',
+                                    required: ['position', 'offset'],
+                                    properties: {
+                                      position: {
+                                        type: 'string',
+                                        enum: [
+                                          'left',
+                                          'right',
+                                          'inline_left',
+                                          'inline_right',
+                                        ],
+                                      },
+                                      offset: {
+                                        type: 'object',
+                                        description:
+                                          'Both `x` and `y` are required.',
+                                        required: ['x', 'y'],
+                                        properties: {
+                                          x: {
+                                            type: 'string',
+                                            description:
+                                              'CSS length, for example `0px`.',
+                                          },
+                                          y: {
+                                            type: 'string',
+                                            description:
+                                              'CSS length, for example `0px`.',
+                                          },
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              },
+                              {
+                                type: 'object',
+                                required: ['type', 'icon', 'positioning'],
+                                properties: {
+                                  type: {
+                                    type: 'string',
+                                    const: 'icon',
+                                  },
+                                  icon: {
+                                    type: 'string',
+                                    enum: [
+                                      'helpCircle',
+                                      'helpSquare',
+                                      'infoCircle',
+                                      'bookClosed',
+                                      'lightBulb',
+                                      'lightning',
+                                    ],
+                                  },
+                                  positioning: {
+                                    type: 'object',
+                                    required: ['position', 'offset'],
+                                    properties: {
+                                      position: {
+                                        type: 'string',
+                                        enum: [
+                                          'left',
+                                          'right',
+                                          'inline_left',
+                                          'inline_right',
+                                        ],
+                                      },
+                                      offset: {
+                                        type: 'object',
+                                        description:
+                                          'Both `x` and `y` are required.',
+                                        required: ['x', 'y'],
+                                        properties: {
+                                          x: {
+                                            type: 'string',
+                                            description:
+                                              'CSS length, for example `0px`.',
+                                          },
+                                          y: {
+                                            type: 'string',
+                                            description:
+                                              'CSS length, for example `0px`.',
+                                          },
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              },
+                              {
+                                type: 'object',
+                                required: ['type', 'source', 'positioning'],
+                                properties: {
+                                  type: {
+                                    type: 'string',
+                                    const: 'image',
+                                  },
+                                  source: {
+                                    type: 'string',
+                                    description: 'Image URL.',
+                                  },
+                                  positioning: {
+                                    type: 'object',
+                                    required: ['position', 'offset'],
+                                    properties: {
+                                      position: {
+                                        type: 'string',
+                                        enum: [
+                                          'left',
+                                          'right',
+                                          'inline_left',
+                                          'inline_right',
+                                        ],
+                                      },
+                                      offset: {
+                                        type: 'object',
+                                        description:
+                                          'Both `x` and `y` are required.',
+                                        required: ['x', 'y'],
+                                        properties: {
+                                          x: {
+                                            type: 'string',
+                                            description:
+                                              'CSS length, for example `0px`.',
+                                          },
+                                          y: {
+                                            type: 'string',
+                                            description:
+                                              'CSS length, for example `0px`.',
+                                          },
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              },
+                            ],
+                          },
+                          anchorSelector: {
+                            type: 'object',
+                            description:
+                              'Richer element match used alongside `anchor`.',
+                            required: ['selector', 'text', 'tag', 'attributes'],
+                            properties: {
+                              selector: {
+                                type: 'string',
+                              },
+                              text: {
+                                type: 'string',
+                                description: 'Visible text of the element.',
+                              },
+                              tag: {
+                                type: 'string',
+                                description: 'HTML tag name.',
+                              },
+                              attributes: {
+                                type: 'object',
+                              },
+                              strategy: {
+                                type: 'string',
+                                enum: ['strict', 'fallback', 'selector_only'],
+                              },
+                            },
+                          },
+                          pointer: {
+                            type: 'object',
+                            required: ['type'],
+                            properties: {
+                              type: {
+                                type: 'string',
+                                enum: ['arrow', 'none'],
+                              },
+                            },
+                          },
+                        },
+                      },
+                      {
+                        type: 'object',
+                        required: ['type', 'anchor', 'position'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'card',
+                          },
+                          anchor: {
+                            type: 'string',
+                            description: 'CSS selector the card attaches to.',
+                          },
+                          position: {
+                            type: 'string',
+                            enum: [
+                              'prepend',
+                              'append',
+                              'replace',
+                              'before',
+                              'after',
+                            ],
+                          },
+                          anchorSelector: {
+                            type: 'object',
+                            description:
+                              'Richer element match used alongside `anchor`.',
+                            required: ['selector', 'text', 'tag', 'attributes'],
+                            properties: {
+                              selector: {
+                                type: 'string',
+                              },
+                              text: {
+                                type: 'string',
+                                description: 'Visible text of the element.',
+                              },
+                              tag: {
+                                type: 'string',
+                                description: 'HTML tag name.',
+                              },
+                              attributes: {
+                                type: 'object',
+                              },
+                              strategy: {
+                                type: 'string',
+                                enum: ['strict', 'fallback', 'selector_only'],
+                              },
+                            },
+                          },
+                          alignment: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                          cardWidth: {
+                            type: 'object',
+                            required: ['type'],
+                            properties: {
+                              type: {
+                                type: 'string',
+                                enum: ['auto', 'fixed', 'full'],
+                              },
+                              value: {
+                                type: 'number',
+                                description: 'Pixels, used with `fixed`.',
+                              },
+                            },
+                          },
+                          cardHeight: {
+                            type: 'object',
+                            required: ['type'],
+                            properties: {
+                              type: {
+                                type: 'string',
+                                enum: ['auto', 'fixed', 'full'],
+                              },
+                              value: {
+                                type: 'number',
+                                description: 'Pixels, used with `fixed`.',
+                              },
+                            },
+                          },
+                          cardMargin: {
+                            type: 'object',
+                            required: ['top', 'right', 'bottom', 'left'],
+                            properties: {
+                              top: {
+                                type: 'number',
+                              },
+                              right: {
+                                type: 'number',
+                              },
+                              bottom: {
+                                type: 'number',
+                              },
+                              left: {
+                                type: 'number',
+                              },
+                            },
+                          },
+                        },
+                      },
+                      {
+                        type: 'object',
+                        required: ['type'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'checklist',
+                          },
+                          layout: {
+                            type: 'string',
+                            const: 'classic',
+                          },
+                          footerLayout: {
+                            type: 'string',
+                            const: 'classic',
+                          },
+                        },
+                      },
+                    ],
+                  },
+                  content: {
+                    type: 'array',
+                    description:
+                      "The step body: content blocks rendered top to bottom, below the step\n`title`. `meta` keys are camelCase. Keep a block's existing `uuid` when\nyou edit it, because survey responses are keyed by it; a block sent\nwithout one (or with `null`) is given one on save. To change one block,\nsend the step's whole `content` array back with that block edited. Send\n`[]` for an empty step, not `null`.\n\nA step can have at most one `markdown` block, one `image` or one `video`\n(not both), two buttons, ten survey questions, and ten `survey_hidden`\nfields. Survey question blocks are only allowed in surveys, and only on\nsteps with the `classic` or `vertical` layout. A checklist item can have\nat most one button. A snooze button needs the variant's `snooze_label`.\n",
+                    items: {
+                      description:
+                        'One content block. `type` selects the block and the shape of `meta`.',
+                      oneOf: [
+                        {
+                          type: 'object',
+                          description: 'Body text.',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              const: 'markdown',
+                            },
+                            meta: {
+                              type: 'object',
+                              required: ['value'],
+                              properties: {
+                                value: {
+                                  type: 'string',
+                                  description:
+                                    'Markdown text. Inline HTML is allowed and is sanitized on save.',
+                                },
+                                alignment: {
+                                  type: 'string',
+                                  enum: ['start', 'center', 'end'],
+                                },
+                                textAnimation: {
+                                  type: 'string',
+                                  const: 'typewriter',
+                                },
+                              },
+                            },
+                          },
+                        },
+                        {
+                          type: 'object',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              const: 'image',
+                            },
+                            meta: {
+                              type: 'object',
+                              required: ['src', 'filename', 'size'],
+                              properties: {
+                                src: {
+                                  type: 'string',
+                                  description: 'Image URL.',
+                                },
+                                filename: {
+                                  type: 'string',
+                                },
+                                size: {
+                                  type: 'string',
+                                },
+                                altText: {
+                                  type: 'string',
+                                },
+                                style: {
+                                  type: 'object',
+                                  properties: {
+                                    scale: {
+                                      type: 'string',
+                                    },
+                                    radius: {
+                                      type: 'string',
+                                    },
+                                    fit: {
+                                      type: 'string',
+                                      enum: ['cover', 'contain'],
+                                    },
+                                    height: {
+                                      type: 'string',
+                                    },
+                                  },
+                                },
+                                action: {
+                                  type: 'object',
+                                  description:
+                                    'Optional link opened when the image is clicked. No other action type is allowed.',
+                                  required: ['type', 'value'],
+                                  properties: {
+                                    type: {
+                                      type: 'string',
+                                      const: 'link',
+                                    },
+                                    value: {
+                                      type: 'string',
+                                      description: 'URL to open.',
+                                    },
+                                    operation: {
+                                      type: 'string',
+                                      enum: ['self', 'blank', 'router'],
+                                    },
+                                  },
+                                },
+                              },
+                            },
+                          },
+                        },
+                        {
+                          type: 'object',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              const: 'video',
+                            },
+                            meta: {
+                              type: 'object',
+                              required: ['type', 'src'],
+                              properties: {
+                                type: {
+                                  type: 'string',
+                                  const: 'url',
+                                },
+                                src: {
+                                  type: 'string',
+                                  description:
+                                    'Video URL, for example a YouTube, Vimeo or Loom link.',
+                                },
+                                style: {
+                                  type: 'object',
+                                  properties: {
+                                    radius: {
+                                      type: 'string',
+                                    },
+                                  },
+                                },
+                              },
+                            },
+                          },
+                        },
+                        {
+                          type: 'object',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              const: 'button',
+                            },
+                            meta: {
+                              type: 'object',
+                              properties: {
+                                label: {
+                                  type: 'string',
+                                },
+                                buttonType: {
+                                  type: 'string',
+                                  enum: ['primary', 'secondary', 'snooze'],
+                                },
+                                action: {
+                                  type: 'object',
+                                  required: ['type'],
+                                  properties: {
+                                    type: {
+                                      type: 'string',
+                                      description:
+                                        "Common actions:\n- `step_forward`, `step_back`: go to the next or previous step.\n- `complete`: finish the guide or survey.\n- `dismiss`: close it.\n- `snooze`: hide it for a while, with optional `interval` (`hour`, `day`, `week`) and `value`.\n- `go_to_step`: jump to a step. `value` is the 0-based position of the step in the variant's `steps`, not its id.\n- `link`: open the URL in `value`; `operation` is `self` (same tab), `blank` (new tab) or `router`.\n- `nudge`: start another guide or survey. `value` is its numeric id, and `productType` is `guide` or `survey`.\n- `no_action`: no action of its own. The button still advances: to the next step, or on the last step it finishes the guide or survey. The dashboard's survey templates use it for the submit button. It does not keep the user on the step; `stay_on_step` does.\n\nButtons built in the dashboard can also use `stay_on_step`,\n`click` (`value` is a CSS selector), `callback`, `app_review`,\n`open_resource_center`, `open_ai_assistant`, `open_chat`, `document`,\n`video`, and `use_conditional_logic`. Send those back unchanged.\n",
+                                    },
+                                  },
+                                },
+                                grow: {
+                                  type: 'boolean',
+                                  description:
+                                    'Stretch the button to fill the footer row.',
+                                },
+                                width: {
+                                  type: 'string',
+                                  description: 'CSS width, for example `100%`.',
+                                },
+                                actions: {
+                                  type: 'object',
+                                  description:
+                                    'Optional action sequence the dashboard writes for buttons with side\neffects: `{type: "action_sequence", navigation: <action>, effects: [<action>]}`.\nWhen present, the SDK runs it instead of `action`, so update both or\nneither.\n',
+                                },
+                              },
+                            },
+                          },
+                        },
+                        {
+                          type: 'object',
+                          description:
+                            'Free-text survey question. Put the question itself in a `markdown` block or the step `title`.',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              description:
+                                '`survey_text` is a multi-line answer; `survey_text_short` is a single line.',
+                              enum: ['survey_text', 'survey_text_short'],
+                            },
+                            meta: {
+                              type: 'object',
+                              required: ['prompt'],
+                              properties: {
+                                prompt: {
+                                  type: 'string',
+                                  description:
+                                    'Placeholder shown in the empty answer field. Required; send `""` for none.',
+                                },
+                                label: {
+                                  type: 'string',
+                                },
+                                ariaLabel: {
+                                  type: 'string',
+                                },
+                                prefill: {
+                                  type: 'object',
+                                  description: '`survey_text_short` only.',
+                                  required: ['enabled', 'userProperty'],
+                                  properties: {
+                                    enabled: {
+                                      type: 'boolean',
+                                    },
+                                    userProperty: {
+                                      type: 'string',
+                                      description:
+                                        'User property whose value fills the answer.',
+                                    },
+                                  },
+                                },
+                                validation: {
+                                  type: 'object',
+                                  properties: {
+                                    required: {
+                                      type: 'object',
+                                      required: ['value'],
+                                      properties: {
+                                        value: {
+                                          type: 'boolean',
+                                        },
+                                        message: {
+                                          type: ['string', 'null'],
+                                          description:
+                                            'Error shown when a required question is left empty. Required when `value` is `true`.',
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              },
+                            },
+                          },
+                        },
+                        {
+                          type: 'object',
+                          description: 'Multiple-choice survey question.',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              const: 'survey_list',
+                            },
+                            meta: {
+                              type: 'object',
+                              required: ['options', 'listType', 'displayType'],
+                              properties: {
+                                options: {
+                                  type: 'array',
+                                  items: {
+                                    type: 'string',
+                                  },
+                                },
+                                listType: {
+                                  type: 'string',
+                                  enum: ['single', 'multiple'],
+                                },
+                                displayType: {
+                                  type: 'string',
+                                  enum: ['list', 'dropdown', 'grid'],
+                                },
+                                isOrderRandom: {
+                                  type: 'boolean',
+                                },
+                                otherOption: {
+                                  type: 'object',
+                                  required: [
+                                    'enabled',
+                                    'label',
+                                    'placeholderLabel',
+                                  ],
+                                  properties: {
+                                    enabled: {
+                                      type: 'boolean',
+                                    },
+                                    label: {
+                                      type: 'string',
+                                    },
+                                    placeholderLabel: {
+                                      type: 'string',
+                                    },
+                                  },
+                                },
+                                label: {
+                                  type: 'string',
+                                },
+                                validation: {
+                                  type: 'object',
+                                  properties: {
+                                    required: {
+                                      type: 'object',
+                                      required: ['value'],
+                                      properties: {
+                                        value: {
+                                          type: 'boolean',
+                                        },
+                                        message: {
+                                          type: ['string', 'null'],
+                                          description:
+                                            'Error shown when a required question is left empty. Required when `value` is `true`.',
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              },
+                            },
+                          },
+                        },
+                        {
+                          type: 'object',
+                          description: 'Rating survey question.',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              const: 'survey_rating',
+                            },
+                            meta: {
+                              type: 'object',
+                              required: [
+                                'type',
+                                'options',
+                                'lowerLabel',
+                                'upperLabel',
+                              ],
+                              properties: {
+                                type: {
+                                  type: 'string',
+                                  description:
+                                    '`nps` is a 0–10 scale and takes `options: 10`.',
+                                  enum: ['stars', 'numbers', 'emojis', 'nps'],
+                                },
+                                options: {
+                                  type: 'integer',
+                                  description:
+                                    'Number of choices on the scale. Allowed values depend on `type`:\n`stars` 3 or 5, `numbers` 3, 5, 7 or 10, `emojis` 2, 3 or 5, and\n`nps` 10.\n',
+                                },
+                                emojis: {
+                                  type: 'array',
+                                  description:
+                                    'Exactly one emoji per option. Required when `type` is `emojis`.',
+                                  items: {
+                                    type: 'string',
+                                  },
+                                },
+                                lowerLabel: {
+                                  type: 'string',
+                                },
+                                upperLabel: {
+                                  type: 'string',
+                                },
+                                label: {
+                                  type: 'string',
+                                },
+                                validation: {
+                                  type: 'object',
+                                  properties: {
+                                    required: {
+                                      type: 'object',
+                                      required: ['value'],
+                                      properties: {
+                                        value: {
+                                          type: 'boolean',
+                                        },
+                                        message: {
+                                          type: ['string', 'null'],
+                                          description:
+                                            'Error shown when a required question is left empty. Required when `value` is `true`.',
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              },
+                            },
+                          },
+                        },
+                        {
+                          type: 'object',
+                          description:
+                            'Not shown to the user. Adds a value to each survey response.',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              const: 'survey_hidden',
+                            },
+                            meta: {
+                              type: 'object',
+                              required: ['label', 'source'],
+                              properties: {
+                                label: {
+                                  type: 'string',
+                                },
+                                source: {
+                                  oneOf: [
+                                    {
+                                      type: 'object',
+                                      required: ['type', 'value'],
+                                      properties: {
+                                        type: {
+                                          type: 'string',
+                                          const: 'static',
+                                        },
+                                        value: {
+                                          type: 'string',
+                                          description: 'The value to record.',
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      required: ['type', 'property'],
+                                      properties: {
+                                        type: {
+                                          type: 'string',
+                                          const: 'event_property',
+                                        },
+                                        property: {
+                                          type: 'string',
+                                          description:
+                                            'Property of the event that triggered the survey.',
+                                        },
+                                      },
+                                    },
+                                  ],
+                                },
+                              },
+                            },
+                          },
+                        },
+                      ],
+                    },
+                  },
+                  content_v2: {
+                    description:
+                      "Block-builder layout: a tree of `layout` containers whose `children`\nare containers or content blocks, including the step's `title` block.\nReturned only on steps built in the block builder; when present, the\ndashboard and SDK render this tree, not `title` and `content`.\n\nOn update, only accepted on resources that already have a step with a\ntree; a flat-only guide or survey can't be converted through the API.\nOn create, any step may take one, so a resource read with `content_v2`\ncan be copied. Block `uuid`s must be unique within the step. Keep a block's\nexisting `uuid` when you edit it, because survey responses are keyed by\nit; a block sent without one is given one on save. The saved tree is\nnormalized to the shape the block builder saves, and the step title is\ntaken from its `title` block. On a step with a tree, send `title` and\n`content` only together with `content_v2`. Not supported on banner or\nchecklist steps or on mobile platforms. `null` switches the step back\nto `content`.\n",
+                    oneOf: [
+                      {
+                        type: 'object',
+                        description:
+                          'A block-builder container. `children` are containers or content blocks,\nplus the `title` and `step_counter` blocks that only exist in trees.\n',
+                        required: ['type', 'children'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'layout',
+                          },
+                          children: {
+                            type: 'array',
+                            items: {
+                              oneOf: [
+                                {
+                                  type: 'object',
+                                  description:
+                                    'A block-builder container. `children` are containers or content blocks,\nplus the `title` and `step_counter` blocks that only exist in trees.\n',
+                                },
+                                {
+                                  description:
+                                    'One content block. `type` selects the block and the shape of `meta`.',
+                                  oneOf: [
+                                    {
+                                      type: 'object',
+                                      description: 'Body text.',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          const: 'markdown',
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          required: ['value'],
+                                          properties: {
+                                            value: {
+                                              type: 'string',
+                                              description:
+                                                'Markdown text. Inline HTML is allowed and is sanitized on save.',
+                                            },
+                                            alignment: {
+                                              type: 'string',
+                                              enum: ['start', 'center', 'end'],
+                                            },
+                                            textAnimation: {
+                                              type: 'string',
+                                              const: 'typewriter',
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          const: 'image',
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          required: ['src', 'filename', 'size'],
+                                          properties: {
+                                            src: {
+                                              type: 'string',
+                                              description: 'Image URL.',
+                                            },
+                                            filename: {
+                                              type: 'string',
+                                            },
+                                            size: {
+                                              type: 'string',
+                                            },
+                                            altText: {
+                                              type: 'string',
+                                            },
+                                            style: {
+                                              type: 'object',
+                                              properties: {
+                                                scale: {
+                                                  type: 'string',
+                                                },
+                                                radius: {
+                                                  type: 'string',
+                                                },
+                                                fit: {
+                                                  type: 'string',
+                                                  enum: ['cover', 'contain'],
+                                                },
+                                                height: {
+                                                  type: 'string',
+                                                },
+                                              },
+                                            },
+                                            action: {
+                                              type: 'object',
+                                              description:
+                                                'Optional link opened when the image is clicked. No other action type is allowed.',
+                                              required: ['type', 'value'],
+                                              properties: {
+                                                type: {
+                                                  type: 'string',
+                                                  const: 'link',
+                                                },
+                                                value: {
+                                                  type: 'string',
+                                                  description: 'URL to open.',
+                                                },
+                                                operation: {
+                                                  type: 'string',
+                                                  enum: [
+                                                    'self',
+                                                    'blank',
+                                                    'router',
+                                                  ],
+                                                },
+                                              },
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          const: 'video',
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          required: ['type', 'src'],
+                                          properties: {
+                                            type: {
+                                              type: 'string',
+                                              const: 'url',
+                                            },
+                                            src: {
+                                              type: 'string',
+                                              description:
+                                                'Video URL, for example a YouTube, Vimeo or Loom link.',
+                                            },
+                                            style: {
+                                              type: 'object',
+                                              properties: {
+                                                radius: {
+                                                  type: 'string',
+                                                },
+                                              },
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          const: 'button',
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          properties: {
+                                            label: {
+                                              type: 'string',
+                                            },
+                                            buttonType: {
+                                              type: 'string',
+                                              enum: [
+                                                'primary',
+                                                'secondary',
+                                                'snooze',
+                                              ],
+                                            },
+                                            action: {
+                                              type: 'object',
+                                              required: ['type'],
+                                              properties: {
+                                                type: {
+                                                  type: 'string',
+                                                  description:
+                                                    "Common actions:\n- `step_forward`, `step_back`: go to the next or previous step.\n- `complete`: finish the guide or survey.\n- `dismiss`: close it.\n- `snooze`: hide it for a while, with optional `interval` (`hour`, `day`, `week`) and `value`.\n- `go_to_step`: jump to a step. `value` is the 0-based position of the step in the variant's `steps`, not its id.\n- `link`: open the URL in `value`; `operation` is `self` (same tab), `blank` (new tab) or `router`.\n- `nudge`: start another guide or survey. `value` is its numeric id, and `productType` is `guide` or `survey`.\n- `no_action`: no action of its own. The button still advances: to the next step, or on the last step it finishes the guide or survey. The dashboard's survey templates use it for the submit button. It does not keep the user on the step; `stay_on_step` does.\n\nButtons built in the dashboard can also use `stay_on_step`,\n`click` (`value` is a CSS selector), `callback`, `app_review`,\n`open_resource_center`, `open_ai_assistant`, `open_chat`, `document`,\n`video`, and `use_conditional_logic`. Send those back unchanged.\n",
+                                                },
+                                              },
+                                            },
+                                            grow: {
+                                              type: 'boolean',
+                                              description:
+                                                'Stretch the button to fill the footer row.',
+                                            },
+                                            width: {
+                                              type: 'string',
+                                              description:
+                                                'CSS width, for example `100%`.',
+                                            },
+                                            actions: {
+                                              type: 'object',
+                                              description:
+                                                'Optional action sequence the dashboard writes for buttons with side\neffects: `{type: "action_sequence", navigation: <action>, effects: [<action>]}`.\nWhen present, the SDK runs it instead of `action`, so update both or\nneither.\n',
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      description:
+                                        'Free-text survey question. Put the question itself in a `markdown` block or the step `title`.',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          description:
+                                            '`survey_text` is a multi-line answer; `survey_text_short` is a single line.',
+                                          enum: [
+                                            'survey_text',
+                                            'survey_text_short',
+                                          ],
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          required: ['prompt'],
+                                          properties: {
+                                            prompt: {
+                                              type: 'string',
+                                              description:
+                                                'Placeholder shown in the empty answer field. Required; send `""` for none.',
+                                            },
+                                            label: {
+                                              type: 'string',
+                                            },
+                                            ariaLabel: {
+                                              type: 'string',
+                                            },
+                                            prefill: {
+                                              type: 'object',
+                                              description:
+                                                '`survey_text_short` only.',
+                                              required: [
+                                                'enabled',
+                                                'userProperty',
+                                              ],
+                                              properties: {
+                                                enabled: {
+                                                  type: 'boolean',
+                                                },
+                                                userProperty: {
+                                                  type: 'string',
+                                                  description:
+                                                    'User property whose value fills the answer.',
+                                                },
+                                              },
+                                            },
+                                            validation: {
+                                              type: 'object',
+                                              properties: {
+                                                required: {
+                                                  type: 'object',
+                                                  required: ['value'],
+                                                  properties: {
+                                                    value: {
+                                                      type: 'boolean',
+                                                    },
+                                                    message: {
+                                                      type: ['string', 'null'],
+                                                      description:
+                                                        'Error shown when a required question is left empty. Required when `value` is `true`.',
+                                                    },
+                                                  },
+                                                },
+                                              },
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      description:
+                                        'Multiple-choice survey question.',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          const: 'survey_list',
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          required: [
+                                            'options',
+                                            'listType',
+                                            'displayType',
+                                          ],
+                                          properties: {
+                                            options: {
+                                              type: 'array',
+                                              items: {
+                                                type: 'string',
+                                              },
+                                            },
+                                            listType: {
+                                              type: 'string',
+                                              enum: ['single', 'multiple'],
+                                            },
+                                            displayType: {
+                                              type: 'string',
+                                              enum: [
+                                                'list',
+                                                'dropdown',
+                                                'grid',
+                                              ],
+                                            },
+                                            isOrderRandom: {
+                                              type: 'boolean',
+                                            },
+                                            otherOption: {
+                                              type: 'object',
+                                              required: [
+                                                'enabled',
+                                                'label',
+                                                'placeholderLabel',
+                                              ],
+                                              properties: {
+                                                enabled: {
+                                                  type: 'boolean',
+                                                },
+                                                label: {
+                                                  type: 'string',
+                                                },
+                                                placeholderLabel: {
+                                                  type: 'string',
+                                                },
+                                              },
+                                            },
+                                            label: {
+                                              type: 'string',
+                                            },
+                                            validation: {
+                                              type: 'object',
+                                              properties: {
+                                                required: {
+                                                  type: 'object',
+                                                  required: ['value'],
+                                                  properties: {
+                                                    value: {
+                                                      type: 'boolean',
+                                                    },
+                                                    message: {
+                                                      type: ['string', 'null'],
+                                                      description:
+                                                        'Error shown when a required question is left empty. Required when `value` is `true`.',
+                                                    },
+                                                  },
+                                                },
+                                              },
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      description: 'Rating survey question.',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          const: 'survey_rating',
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          required: [
+                                            'type',
+                                            'options',
+                                            'lowerLabel',
+                                            'upperLabel',
+                                          ],
+                                          properties: {
+                                            type: {
+                                              type: 'string',
+                                              description:
+                                                '`nps` is a 0–10 scale and takes `options: 10`.',
+                                              enum: [
+                                                'stars',
+                                                'numbers',
+                                                'emojis',
+                                                'nps',
+                                              ],
+                                            },
+                                            options: {
+                                              type: 'integer',
+                                              description:
+                                                'Number of choices on the scale. Allowed values depend on `type`:\n`stars` 3 or 5, `numbers` 3, 5, 7 or 10, `emojis` 2, 3 or 5, and\n`nps` 10.\n',
+                                            },
+                                            emojis: {
+                                              type: 'array',
+                                              description:
+                                                'Exactly one emoji per option. Required when `type` is `emojis`.',
+                                              items: {
+                                                type: 'string',
+                                              },
+                                            },
+                                            lowerLabel: {
+                                              type: 'string',
+                                            },
+                                            upperLabel: {
+                                              type: 'string',
+                                            },
+                                            label: {
+                                              type: 'string',
+                                            },
+                                            validation: {
+                                              type: 'object',
+                                              properties: {
+                                                required: {
+                                                  type: 'object',
+                                                  required: ['value'],
+                                                  properties: {
+                                                    value: {
+                                                      type: 'boolean',
+                                                    },
+                                                    message: {
+                                                      type: ['string', 'null'],
+                                                      description:
+                                                        'Error shown when a required question is left empty. Required when `value` is `true`.',
+                                                    },
+                                                  },
+                                                },
+                                              },
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      description:
+                                        'Not shown to the user. Adds a value to each survey response.',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          const: 'survey_hidden',
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          required: ['label', 'source'],
+                                          properties: {
+                                            label: {
+                                              type: 'string',
+                                            },
+                                            source: {
+                                              oneOf: [
+                                                {
+                                                  type: 'object',
+                                                  required: ['type', 'value'],
+                                                  properties: {
+                                                    type: {
+                                                      type: 'string',
+                                                      const: 'static',
+                                                    },
+                                                    value: {
+                                                      type: 'string',
+                                                      description:
+                                                        'The value to record.',
+                                                    },
+                                                  },
+                                                },
+                                                {
+                                                  type: 'object',
+                                                  required: [
+                                                    'type',
+                                                    'property',
+                                                  ],
+                                                  properties: {
+                                                    type: {
+                                                      type: 'string',
+                                                      const: 'event_property',
+                                                    },
+                                                    property: {
+                                                      type: 'string',
+                                                      description:
+                                                        'Property of the event that triggered the survey.',
+                                                    },
+                                                  },
+                                                },
+                                              ],
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                  ],
+                                },
+                                {
+                                  type: 'object',
+                                  description:
+                                    'The step title inside a block-builder tree.',
+                                  required: ['type', 'meta'],
+                                  properties: {
+                                    uuid: {
+                                      type: ['string', 'null'],
+                                    },
+                                    type: {
+                                      type: 'string',
+                                      const: 'title',
+                                    },
+                                    meta: {
+                                      type: 'object',
+                                      required: ['value'],
+                                      properties: {
+                                        value: {
+                                          type: 'string',
+                                        },
+                                        alignment: {
+                                          type: 'string',
+                                          enum: ['start', 'center', 'end'],
+                                        },
+                                        textAnimation: {
+                                          type: 'string',
+                                          const: 'typewriter',
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                                {
+                                  type: 'object',
+                                  description:
+                                    'Shows the step number inside a block-builder tree.',
+                                  required: ['type', 'meta'],
+                                  properties: {
+                                    uuid: {
+                                      type: ['string', 'null'],
+                                    },
+                                    type: {
+                                      type: 'string',
+                                      const: 'step_counter',
+                                    },
+                                    meta: {
+                                      type: 'object',
+                                      properties: {
+                                        format: {
+                                          type: 'string',
+                                          enum: ['numeric', 'verbose'],
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              ],
+                            },
+                          },
+                          id: {
+                            type: 'string',
+                            description:
+                              'Container id, unique within the step.',
+                          },
+                          direction: {
+                            type: 'string',
+                            enum: ['row', 'column'],
+                          },
+                          justify: {
+                            type: 'string',
+                            enum: [
+                              'start',
+                              'center',
+                              'end',
+                              'space-between',
+                              'space-around',
+                            ],
+                          },
+                          align: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                          gap: {
+                            type: 'string',
+                            description: 'CSS length, for example `8px`.',
+                          },
+                          padding: {
+                            type: 'string',
+                          },
+                          margin: {
+                            type: 'string',
+                          },
+                          pinned: {
+                            type: 'boolean',
+                          },
+                          wrap: {
+                            type: 'boolean',
+                          },
+                          overflow: {
+                            type: 'string',
+                            enum: ['auto', 'hidden'],
+                          },
+                          minHeight: {
+                            type: 'string',
+                          },
+                          width: {
+                            type: 'string',
+                          },
+                        },
+                      },
+                      {
+                        type: 'null',
+                      },
+                    ],
+                  },
+                  sort_key: {
+                    type: ['integer', 'null'],
+                    description:
+                      'Ignored on input. Steps are shown in the order of `steps`.',
+                  },
+                },
+              },
+            },
+          },
+        },
+        example: [
+          {
+            variant: 'treatment-nps',
+            steps: [
+              {
+                title:
+                  'How likely are you to recommend us to a friend or colleague?',
+                form_factor: {
+                  type: 'popover',
+                  position: 'center',
+                  footerLayout: 'split',
+                  titleAlignment: 'start',
+                  contentAlignment: 'start',
+                },
+                content: [
+                  {
+                    type: 'survey_rating',
+                    meta: {
+                      type: 'nps',
+                      options: 10,
+                      lowerLabel: 'Not likely at all',
+                      upperLabel: 'Extremely likely',
+                    },
+                  },
+                  {
+                    type: 'button',
+                    meta: {
+                      label: 'Submit',
+                      buttonType: 'primary',
+                      action: {
+                        type: 'no_action',
+                      },
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    command: ['surveys', 'archive'],
+    method: 'DELETE',
+    operationId: 'archiveSurvey',
+    path: '/v1/projects/{project_id}/surveys/{survey_id}',
+    requiredScopes: ['surveys:write'],
+    summary: 'Archive survey',
+    description:
+      "Archives an unpublished survey. A survey counts as published while its flag\nis enabled, unless it's only in test mode without a schedule; archiving a\npublished survey returns `409` with `error_code: cannot_archive_published`.\nUnpublish it in Amplitude first. Use `dry_run=true` to check whether a\nsurvey can be archived. An already archived survey returns `404`, like `GET`.\n",
+    successStatus: 204,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'survey_id',
+        in: 'path',
+        required: true,
+        aliases: ['survey', 'survey-id', 'survey_id'],
+        type: 'string',
+        description: 'Survey nudge identifier.',
+      },
+      {
+        name: 'dry_run',
+        in: 'query',
+        required: false,
+        aliases: ['dry-run', 'dry_run'],
+        type: 'boolean',
+        description: 'Validate request without performing mutation.',
+      },
+      {
+        name: 'Idempotency-Key',
+        in: 'header',
+        required: true,
+        aliases: ['idempotency-key'],
+        type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
+      },
+    ],
+    body: [],
+  },
+  {
+    command: ['surveys', 'get'],
+    method: 'GET',
+    operationId: 'getSurvey',
+    path: '/v1/projects/{project_id}/surveys/{survey_id}',
+    requiredScopes: ['surveys:read'],
+    summary: 'Get survey',
+    successStatus: 200,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'survey_id',
+        in: 'path',
+        required: true,
+        aliases: ['survey', 'survey-id', 'survey_id'],
+        type: 'string',
+        description: 'Survey nudge identifier.',
+      },
+      {
+        name: 'include_unpublished_changes',
+        in: 'query',
+        required: false,
+        aliases: ['include-unpublished-changes', 'include_unpublished_changes'],
+        type: 'boolean',
+        description:
+          'When true, return the latest draft (unpublished edits) when one exists.\nDefault false returns the live published survey.\n',
+      },
+      {
+        name: 'include_translations',
+        in: 'query',
+        required: false,
+        aliases: ['include-translations', 'include_translations'],
+        type: 'boolean',
+        description:
+          "When true, add `localization` (the project's default locale and other\nlocales) and each variant's `translations` and `translation_status`.\nRead with `include_unpublished_changes=true` before writing\ntranslations, so keys and `latest_version` match the draft. When\nlocalization is disabled in the project settings, only\n`localization: {enabled: false}` is added.\n",
+      },
+    ],
+    body: [],
+  },
+  {
+    command: ['surveys', 'update'],
+    method: 'PATCH',
+    operationId: 'updateSurvey',
+    path: '/v1/projects/{project_id}/surveys/{survey_id}',
+    requiredScopes: ['surveys:write'],
+    summary: 'Update survey',
+    description:
+      'Updates metadata, targeting, and content variants. For published surveys,\nchanges apply to a draft until publish in the UI. `latest_version` is\nrequired and must match the current draft, otherwise the update returns\n`409`. The check runs before the write rather than atomically with it, so it\nreduces but does not fully prevent lost updates from concurrent writers.\nPublish, schedule, and test instrumentation are not\navailable via API in v1. Status fields on the response are derived read-only.\nWhen `variants` is sent, it must list every existing variant by `id` with\nits unchanged `variant` key; steps within a variant can be added, edited,\nreordered, or removed. `tags` is not writable in v1 and returns `400`.\n\nTo add, change, or clear translations, send\n`variants: [{"id": "<variant id>", "translations": {...}}]`. Entries\nthat carry only `id` and `translations` may name a subset of the variants\nand need no `variant` key. `translations` maps locale to translation key to\ntext. Take the keys and their default-locale text from\n`translation_status.sources` on a `GET` with\n`include_translations=true&include_unpublished_changes=true`. Translations\nmerge into what is stored: keys you leave out keep their text, `null`\nclears a key, and `null` for a locale clears every key in it. Only steps\nand blocks that already exist can be translated, so add new content\nfirst, then translate it in a later request. The default locale is edited\nthrough the survey content, not `translations`. When the request sends\ntranslations, the response includes `localization`, `translations`, and\n`translation_status`. Translations return `400` when localization is\ndisabled in the project settings or the locale isn\'t one of the\nproject\'s locales.\n',
+    successStatus: 200,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'survey_id',
+        in: 'path',
+        required: true,
+        aliases: ['survey', 'survey-id', 'survey_id'],
+        type: 'string',
+        description: 'Survey nudge identifier.',
+      },
+      {
+        name: 'Idempotency-Key',
+        in: 'header',
+        required: true,
+        aliases: ['idempotency-key'],
+        type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
+      },
+    ],
+    body: [
+      {
+        name: 'title',
+        required: false,
+        aliases: ['title'],
+        type: 'string',
+        nullable: false,
+      },
+      {
+        name: 'description',
+        required: false,
+        aliases: ['description'],
+        type: 'string',
+        nullable: true,
+      },
+      {
+        name: 'platform',
+        required: false,
+        aliases: ['platform'],
+        type: 'string',
+        nullable: false,
+        enum: ['web', 'ios', 'android', 'react-native', 'desktop', 'flutter'],
+        description:
+          'Target platform. Guides and surveys without an explicit platform are\nreturned as `web`.\n',
+      },
+      {
+        name: 'priority',
+        required: false,
+        aliases: ['priority'],
+        type: 'integer',
+        nullable: false,
+      },
+      {
+        name: 'page_target_segments',
+        required: false,
+        aliases: ['page-target-segments', 'page_target_segments'],
+        type: 'array',
+        nullable: false,
+        description:
+          'Pages where the survey is eligible. Empty means every page.\nEach item uses camelCase keys.\n',
+        items: {
+          type: 'object',
+          description:
+            'One page rule. An empty list means every page. Keys stay camelCase, and\nno other keys are allowed. Send `url: ""` with `domSelector`.\n',
+          required: ['url', 'matchType', 'isExclude'],
+          properties: {
+            url: {
+              type: 'string',
+              description: 'Page URL or pattern for the URL match types.',
+            },
+            matchType: {
+              type: 'string',
+              enum: [
+                'simple',
+                'exact',
+                'pattern',
+                'contains',
+                'startsWith',
+                'endsWith',
+                'regex',
+                'domSelector',
+              ],
+            },
+            isExclude: {
+              type: 'boolean',
+              description: 'When true, matching pages are excluded.',
+            },
+            operator: {
+              type: 'string',
+              description: 'How this rule combines with the next one.',
+              enum: ['and', 'or'],
+            },
+            value: {
+              type: 'string',
+              description:
+                'CSS selector of an element that must be on the page. Required for\n`domSelector`, which is web only.\n',
+            },
+          },
+        },
+      },
+      {
+        name: 'temporarily_hide_page_target_segments',
+        required: false,
+        aliases: [
+          'temporarily-hide-page-target-segments',
+          'temporarily_hide_page_target_segments',
+        ],
+        type: 'array',
+        nullable: false,
+        description: 'Page rules that are saved but not currently applied.',
+        items: {
+          type: 'object',
+          description:
+            'One page rule. An empty list means every page. Keys stay camelCase, and\nno other keys are allowed. Send `url: ""` with `domSelector`.\n',
+          required: ['url', 'matchType', 'isExclude'],
+          properties: {
+            url: {
+              type: 'string',
+              description: 'Page URL or pattern for the URL match types.',
+            },
+            matchType: {
+              type: 'string',
+              enum: [
+                'simple',
+                'exact',
+                'pattern',
+                'contains',
+                'startsWith',
+                'endsWith',
+                'regex',
+                'domSelector',
+              ],
+            },
+            isExclude: {
+              type: 'boolean',
+              description: 'When true, matching pages are excluded.',
+            },
+            operator: {
+              type: 'string',
+              description: 'How this rule combines with the next one.',
+              enum: ['and', 'or'],
+            },
+            value: {
+              type: 'string',
+              description:
+                'CSS selector of an element that must be on the page. Required for\n`domSelector`, which is web only.\n',
+            },
+          },
+        },
+      },
+      {
+        name: 'hide_if_page_targeting_not_met',
+        required: false,
+        aliases: [
+          'hide-if-page-targeting-not-met',
+          'hide_if_page_targeting_not_met',
+        ],
+        type: 'boolean',
+        nullable: false,
+      },
+      {
+        name: 'trigger_config',
+        required: false,
+        aliases: ['trigger-config', 'trigger_config'],
+        type: 'object',
+        nullable: false,
+        description:
+          'When the guide or survey appears. One trigger, or an array of triggers\nwhere any match fires it. Nested keys keep their stored names (`selector`,\n`event`, `event_count`, `delay`, `filters`). Don\'t send `null`: the dashboard can\'t open a\nguide or survey without a trigger. Send `{"type": "immediately"}` to\nshow right away.\n',
+        schema: {
+          oneOf: [
+            {
+              description:
+                'One trigger. `type` selects which fields `data` uses.',
+              oneOf: [
+                {
+                  type: 'object',
+                  description:
+                    '`immediately` shows as soon as the page matches. `none` does not fire on\nits own. Neither accepts `data.delay`, and neither can be combined with\nother triggers.\n',
+                  required: ['type'],
+                  properties: {
+                    type: {
+                      type: 'string',
+                      enum: ['immediately', 'none'],
+                    },
+                  },
+                },
+                {
+                  type: 'object',
+                  description:
+                    'Fires on user behavior. `user_confusion` and `exit_intent` are web only.\n',
+                  required: ['type'],
+                  properties: {
+                    type: {
+                      type: 'string',
+                      enum: [
+                        'smart_delay',
+                        'rage_click',
+                        'user_confusion',
+                        'exit_intent',
+                      ],
+                    },
+                    data: {
+                      type: 'object',
+                      properties: {
+                        delay: {
+                          type: 'number',
+                          description:
+                            'Milliseconds to wait after the trigger fires. Omit it rather than sending null.',
+                          minimum: 0,
+                        },
+                        sessionPropertyFilters: {
+                          type: 'array',
+                          description:
+                            'Session property conditions. The inner arrays are AND groups, and\nthe outer array ORs them.\n',
+                          items: {
+                            type: 'array',
+                            items: {
+                              type: 'object',
+                              description: 'One property condition.',
+                              required: [
+                                'subprop_key',
+                                'subprop_op',
+                                'subprop_value',
+                              ],
+                              properties: {
+                                subprop_key: {
+                                  type: 'string',
+                                  description: 'Property name.',
+                                  minLength: 1,
+                                },
+                                subprop_op: {
+                                  type: 'string',
+                                  description:
+                                    'Comparison operator, for example `is`, `is not`, or `contains`.',
+                                },
+                                subprop_value: {
+                                  type: 'array',
+                                  description: 'Values to compare against.',
+                                  minItems: 1,
+                                  items: {
+                                    type: 'string',
+                                  },
+                                },
+                                subprop_type: {
+                                  type: ['string', 'null'],
+                                  description:
+                                    'Property type, for example `event` or `user`.',
+                                },
+                                group_type: {
+                                  type: ['string', 'null'],
+                                },
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+                {
+                  type: 'object',
+                  description:
+                    'Fires when a CSS selector appears or is clicked.',
+                  required: ['type', 'data'],
+                  properties: {
+                    type: {
+                      type: 'string',
+                      enum: ['element_appeared', 'element_clicked'],
+                    },
+                    data: {
+                      type: 'object',
+                      required: ['selector'],
+                      properties: {
+                        selector: {
+                          type: 'string',
+                          description: 'CSS selector of the element.',
+                        },
+                        delay: {
+                          type: 'number',
+                          description:
+                            'Milliseconds to wait after the element appears or is clicked.',
+                          minimum: 0,
+                        },
+                      },
+                    },
+                  },
+                },
+                {
+                  type: 'object',
+                  description: 'Fires after an analytics event.',
+                  required: ['type', 'data'],
+                  properties: {
+                    type: {
+                      type: 'string',
+                      const: 'analytics_event',
+                    },
+                    data: {
+                      type: 'object',
+                      required: ['event'],
+                      properties: {
+                        event: {
+                          type: 'string',
+                          description:
+                            'Analytics event type that fires the trigger.',
+                        },
+                        event_count: {
+                          type: 'integer',
+                          description:
+                            'Times the event must occur. Omitted means once.',
+                          minimum: 1,
+                        },
+                        delay: {
+                          type: 'number',
+                          description:
+                            'Milliseconds to wait after the event count is reached.',
+                          minimum: 0,
+                        },
+                        filters: {
+                          type: 'array',
+                          description:
+                            'Event property conditions. Every condition must match.',
+                          items: {
+                            type: 'object',
+                            description: 'One property condition.',
+                            required: [
+                              'subprop_key',
+                              'subprop_op',
+                              'subprop_value',
+                            ],
+                            properties: {
+                              subprop_key: {
+                                type: 'string',
+                                description: 'Property name.',
+                                minLength: 1,
+                              },
+                              subprop_op: {
+                                type: 'string',
+                                description:
+                                  'Comparison operator, for example `is`, `is not`, or `contains`.',
+                              },
+                              subprop_value: {
+                                type: 'array',
+                                description: 'Values to compare against.',
+                                minItems: 1,
+                                items: {
+                                  type: 'string',
+                                },
+                              },
+                              subprop_type: {
+                                type: ['string', 'null'],
+                                description:
+                                  'Property type, for example `event` or `user`.',
+                              },
+                              group_type: {
+                                type: ['string', 'null'],
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+                {
+                  type: 'object',
+                  description:
+                    'Fires after the user has been on the page for `value` `unit`s. Does not\naccept `data.delay`.\n',
+                  required: ['type', 'data'],
+                  properties: {
+                    type: {
+                      type: 'string',
+                      const: 'after_time',
+                    },
+                    data: {
+                      type: 'object',
+                      required: ['unit', 'value'],
+                      properties: {
+                        unit: {
+                          type: 'string',
+                          enum: ['second', 'minute'],
+                        },
+                        value: {
+                          type: 'number',
+                          description:
+                            'How long to wait on the page before showing.',
+                        },
+                      },
+                    },
+                  },
+                },
+              ],
+            },
+            {
+              type: 'array',
+              minItems: 1,
+              items: {
+                description:
+                  'One trigger. `type` selects which fields `data` uses.',
+                oneOf: [
+                  {
+                    type: 'object',
+                    description:
+                      '`immediately` shows as soon as the page matches. `none` does not fire on\nits own. Neither accepts `data.delay`, and neither can be combined with\nother triggers.\n',
+                    required: ['type'],
+                    properties: {
+                      type: {
+                        type: 'string',
+                        enum: ['immediately', 'none'],
+                      },
+                    },
+                  },
+                  {
+                    type: 'object',
+                    description:
+                      'Fires on user behavior. `user_confusion` and `exit_intent` are web only.\n',
+                    required: ['type'],
+                    properties: {
+                      type: {
+                        type: 'string',
+                        enum: [
+                          'smart_delay',
+                          'rage_click',
+                          'user_confusion',
+                          'exit_intent',
+                        ],
+                      },
+                      data: {
+                        type: 'object',
+                        properties: {
+                          delay: {
+                            type: 'number',
+                            description:
+                              'Milliseconds to wait after the trigger fires. Omit it rather than sending null.',
+                            minimum: 0,
+                          },
+                          sessionPropertyFilters: {
+                            type: 'array',
+                            description:
+                              'Session property conditions. The inner arrays are AND groups, and\nthe outer array ORs them.\n',
+                            items: {
+                              type: 'array',
+                              items: {
+                                type: 'object',
+                                description: 'One property condition.',
+                                required: [
+                                  'subprop_key',
+                                  'subprop_op',
+                                  'subprop_value',
+                                ],
+                                properties: {
+                                  subprop_key: {
+                                    type: 'string',
+                                    description: 'Property name.',
+                                    minLength: 1,
+                                  },
+                                  subprop_op: {
+                                    type: 'string',
+                                    description:
+                                      'Comparison operator, for example `is`, `is not`, or `contains`.',
+                                  },
+                                  subprop_value: {
+                                    type: 'array',
+                                    description: 'Values to compare against.',
+                                    minItems: 1,
+                                    items: {
+                                      type: 'string',
+                                    },
+                                  },
+                                  subprop_type: {
+                                    type: ['string', 'null'],
+                                    description:
+                                      'Property type, for example `event` or `user`.',
+                                  },
+                                  group_type: {
+                                    type: ['string', 'null'],
+                                  },
+                                },
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                  {
+                    type: 'object',
+                    description:
+                      'Fires when a CSS selector appears or is clicked.',
+                    required: ['type', 'data'],
+                    properties: {
+                      type: {
+                        type: 'string',
+                        enum: ['element_appeared', 'element_clicked'],
+                      },
+                      data: {
+                        type: 'object',
+                        required: ['selector'],
+                        properties: {
+                          selector: {
+                            type: 'string',
+                            description: 'CSS selector of the element.',
+                          },
+                          delay: {
+                            type: 'number',
+                            description:
+                              'Milliseconds to wait after the element appears or is clicked.',
+                            minimum: 0,
+                          },
+                        },
+                      },
+                    },
+                  },
+                  {
+                    type: 'object',
+                    description: 'Fires after an analytics event.',
+                    required: ['type', 'data'],
+                    properties: {
+                      type: {
+                        type: 'string',
+                        const: 'analytics_event',
+                      },
+                      data: {
+                        type: 'object',
+                        required: ['event'],
+                        properties: {
+                          event: {
+                            type: 'string',
+                            description:
+                              'Analytics event type that fires the trigger.',
+                          },
+                          event_count: {
+                            type: 'integer',
+                            description:
+                              'Times the event must occur. Omitted means once.',
+                            minimum: 1,
+                          },
+                          delay: {
+                            type: 'number',
+                            description:
+                              'Milliseconds to wait after the event count is reached.',
+                            minimum: 0,
+                          },
+                          filters: {
+                            type: 'array',
+                            description:
+                              'Event property conditions. Every condition must match.',
+                            items: {
+                              type: 'object',
+                              description: 'One property condition.',
+                              required: [
+                                'subprop_key',
+                                'subprop_op',
+                                'subprop_value',
+                              ],
+                              properties: {
+                                subprop_key: {
+                                  type: 'string',
+                                  description: 'Property name.',
+                                  minLength: 1,
+                                },
+                                subprop_op: {
+                                  type: 'string',
+                                  description:
+                                    'Comparison operator, for example `is`, `is not`, or `contains`.',
+                                },
+                                subprop_value: {
+                                  type: 'array',
+                                  description: 'Values to compare against.',
+                                  minItems: 1,
+                                  items: {
+                                    type: 'string',
+                                  },
+                                },
+                                subprop_type: {
+                                  type: ['string', 'null'],
+                                  description:
+                                    'Property type, for example `event` or `user`.',
+                                },
+                                group_type: {
+                                  type: ['string', 'null'],
+                                },
+                              },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                  {
+                    type: 'object',
+                    description:
+                      'Fires after the user has been on the page for `value` `unit`s. Does not\naccept `data.delay`.\n',
+                    required: ['type', 'data'],
+                    properties: {
+                      type: {
+                        type: 'string',
+                        const: 'after_time',
+                      },
+                      data: {
+                        type: 'object',
+                        required: ['unit', 'value'],
+                        properties: {
+                          unit: {
+                            type: 'string',
+                            enum: ['second', 'minute'],
+                          },
+                          value: {
+                            type: 'number',
+                            description:
+                              'How long to wait on the page before showing.',
+                          },
+                        },
+                      },
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      },
+      {
+        name: 'lifecycle',
+        required: false,
+        aliases: ['lifecycle'],
+        type: 'object',
+        nullable: false,
+        description:
+          'How often the guide or survey may show again. `periodCount` is camelCase;\nthe other keys are snake_case. Send the whole object, not `null`.\n',
+        schema: {
+          type: 'object',
+          required: [
+            'stop_showing_if_completed',
+            'stop_showing_if_dismissed',
+            'cooldown_limits',
+          ],
+          properties: {
+            stop_showing_if_completed: {
+              type: 'boolean',
+            },
+            stop_showing_if_dismissed: {
+              type: 'boolean',
+            },
+            survey_response_cap: {
+              type: 'object',
+              properties: {
+                enabled: {
+                  type: 'boolean',
+                },
+                value: {
+                  type: 'integer',
+                  description:
+                    'Stop after this many survey responses. Required when `enabled` is true.',
+                  minimum: 1,
+                },
+              },
+            },
+            cooldown_limits: {
+              type: 'array',
+              items: {
+                type: 'object',
+                required: ['max', 'period'],
+                properties: {
+                  max: {
+                    type: 'integer',
+                    description: 'Maximum impressions in the period.',
+                    minimum: 1,
+                  },
+                  periodCount: {
+                    type: 'integer',
+                    description:
+                      'How many `period`s the limit covers. Omitted means 1.',
+                    minimum: 1,
+                  },
+                  period: {
+                    type: 'string',
+                    enum: ['day', 'week', 'month', 'year', 'session'],
+                  },
+                },
+              },
+            },
+            even_distribution: {
+              type: 'object',
+              required: ['enabled', 'recurrence_period_days'],
+              properties: {
+                enabled: {
+                  type: 'boolean',
+                },
+                recurrence_period_days: {
+                  type: 'integer',
+                  description:
+                    'Days over which impressions are spread evenly. Always required when `even_distribution` is sent.',
+                  minimum: 1,
+                },
+              },
+            },
+          },
+        },
+      },
+      {
+        name: 'dismissible',
+        required: false,
+        aliases: ['dismissible'],
+        type: 'boolean',
+        nullable: false,
+      },
+      {
+        name: 'snoozable',
+        required: false,
+        aliases: ['snoozable'],
+        type: 'boolean',
+        nullable: false,
+      },
+      {
+        name: 'snoozable_on_all_steps',
+        required: false,
+        aliases: ['snoozable-on-all-steps', 'snoozable_on_all_steps'],
+        type: 'boolean',
+        nullable: false,
+      },
+      {
+        name: 'snooze_duration',
+        required: false,
+        aliases: ['snooze-duration', 'snooze_duration'],
+        type: 'object',
+        nullable: false,
+        description: 'How long a snooze lasts.',
+        schema: {
+          type: 'object',
+          required: ['interval', 'value'],
+          properties: {
+            interval: {
+              type: 'string',
+              enum: ['hour', 'day', 'week'],
+            },
+            value: {
+              type: 'number',
+              description: 'Number of intervals.',
+              exclusiveMinimum: 0,
+            },
+          },
+        },
+      },
+      {
+        name: 'snooze_label',
+        required: false,
+        aliases: ['snooze-label', 'snooze_label'],
+        type: 'string',
+        nullable: false,
+        description: 'Snooze button label.',
+      },
+      {
+        name: 'template_source',
+        required: false,
+        aliases: ['template-source', 'template_source'],
+        type: 'string',
+        nullable: false,
+      },
+      {
+        name: 'show_step_counter',
+        required: false,
+        aliases: ['show-step-counter', 'show_step_counter'],
+        type: 'boolean',
+        nullable: false,
+      },
+      {
+        name: 'step_counter_format',
+        required: false,
+        aliases: ['step-counter-format', 'step_counter_format'],
+        type: 'string',
+        nullable: false,
+        enum: ['numeric', 'verbose'],
+        description: '`numeric` shows "1/3"; `verbose` shows "Step 1 of 3".',
+      },
+      {
+        name: 'tags',
+        required: false,
+        aliases: ['tags'],
+        type: 'array',
+        nullable: false,
+        items: {
+          type: 'string',
+        },
+      },
+      {
+        name: 'variants',
+        required: false,
+        aliases: ['variants'],
+        type: 'array',
+        nullable: false,
+        items: {
+          type: 'object',
+          description:
+            'Variant payload on update. `id` names an existing variant. `variant` may be\nomitted; when sent it must equal the stored key. An entry that carries only\n`id` and `translations` is translation-only: a list made of\ntranslation-only entries may name a subset of the variants. Any other\nfield on any entry makes it a content update, which must list every\nvariant.\n',
+          properties: {
+            id: {
+              type: 'string',
+            },
+            variant: {
+              type: 'string',
+              description:
+                "Variant key within the nudge: lowercase letters, digits, `-` and `_`.\nKeys must be unique. `off` is reserved, and `control` can't be given to\na new variant.\n",
+              pattern: '^[a-z0-9_-]+$',
+            },
+            display_title: {
+              type: 'string',
+              description:
+                'Variant title. Omit it to leave it unchanged; `null` is rejected.',
+            },
+            display_description: {
+              type: ['string', 'null'],
+            },
+            snooze_label: {
+              type: 'string',
+              description:
+                'Snooze button label for this variant. Omit it to leave it unchanged; `null` is rejected.',
+              maxLength: 255,
+            },
+            done_label: {
+              type: 'string',
+              description:
+                "Label of the last step's button. Omit it to leave it unchanged; `null` is rejected.",
+              maxLength: 255,
+            },
+            steps: {
+              type: 'array',
+              minItems: 1,
+              items: {
+                type: 'object',
+                description:
+                  "Step payload on create/update. `id` is optional — omit for new steps; include\nwhen updating an existing step row. A negative `id` is a step added to a\npublished guide or survey's draft that has not been published yet.\n",
+                properties: {
+                  id: {
+                    type: 'string',
+                  },
+                  title: {
+                    type: 'string',
+                    description:
+                      'Step title. Omit it to leave it unchanged; `null` is rejected.',
+                    maxLength: 255,
+                  },
+                  form_factor: {
+                    description:
+                      "Step layout. `type` selects it. Every form factor also accepts\n`zIndexOverride` (number or null) and `textAnimation` (`typewriter`).\nModal, popover, pin, tooltip, and card accept the step layout keys\n`layout`, `mediaPosition`, `contentAlignment`, `titleAlignment`, and\n`footerLayout`; banner and checklist accept a narrower set. Tooltips and cards can't be snoozed.\n",
+                    oneOf: [
+                      {
+                        type: 'object',
+                        required: ['type'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'modal',
+                          },
+                          position: {
+                            type: 'string',
+                            description:
+                              'Where a modal or popover sits in the viewport.',
+                            enum: [
+                              'top-left',
+                              'top-center',
+                              'top-right',
+                              'bottom-left',
+                              'bottom-center',
+                              'bottom-right',
+                              'left-center',
+                              'right-center',
+                              'center',
+                            ],
+                          },
+                          canClickOutsideToClose: {
+                            type: 'boolean',
+                          },
+                          fullWidthModal: {
+                            type: 'boolean',
+                          },
+                          layout: {
+                            type: 'string',
+                            description:
+                              'Arrangement of media and text in the step.',
+                            enum: [
+                              'classic',
+                              'vertical',
+                              'showcase',
+                              'horizontal',
+                            ],
+                          },
+                          mediaPosition: {
+                            type: 'string',
+                            description:
+                              'Media side for the `horizontal` layout.',
+                            enum: ['left', 'right'],
+                          },
+                          contentAlignment: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                          titleAlignment: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                          footerLayout: {
+                            type: 'string',
+                            description: "Arrangement of the step's buttons.",
+                            enum: ['classic', 'split', 'centered', 'stacked'],
+                          },
+                        },
+                      },
+                      {
+                        type: 'object',
+                        required: ['type', 'position'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'popover',
+                          },
+                          position: {
+                            type: 'string',
+                            description:
+                              'Where a modal or popover sits in the viewport.',
+                            enum: [
+                              'top-left',
+                              'top-center',
+                              'top-right',
+                              'bottom-left',
+                              'bottom-center',
+                              'bottom-right',
+                              'left-center',
+                              'right-center',
+                              'center',
+                            ],
+                          },
+                          layout: {
+                            type: 'string',
+                            description:
+                              'Arrangement of media and text in the step.',
+                            enum: [
+                              'classic',
+                              'vertical',
+                              'showcase',
+                              'horizontal',
+                            ],
+                          },
+                          mediaPosition: {
+                            type: 'string',
+                            description:
+                              'Media side for the `horizontal` layout.',
+                            enum: ['left', 'right'],
+                          },
+                          contentAlignment: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                          titleAlignment: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                          footerLayout: {
+                            type: 'string',
+                            description: "Arrangement of the step's buttons.",
+                            enum: ['classic', 'split', 'centered', 'stacked'],
+                          },
+                        },
+                      },
+                      {
+                        type: 'object',
+                        required: ['type', 'position', 'placement', 'sticky'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'banner',
+                          },
+                          position: {
+                            type: 'string',
+                            enum: ['top', 'bottom'],
+                          },
+                          placement: {
+                            type: 'string',
+                            enum: ['default', 'overlay'],
+                          },
+                          sticky: {
+                            type: 'boolean',
+                            description:
+                              'Keep the banner on screen while the page scrolls.',
+                          },
+                          layout: {
+                            type: 'string',
+                            enum: ['classic', 'vertical'],
+                          },
+                          footerLayout: {
+                            type: 'string',
+                            const: 'classic',
+                          },
+                          contentAlignment: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                          titleAlignment: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                        },
+                      },
+                      {
+                        type: 'object',
+                        required: ['type', 'anchor'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'pin',
+                          },
+                          anchor: {
+                            type: 'string',
+                            description: 'CSS selector the pin attaches to.',
+                          },
+                          anchorSelector: {
+                            type: 'object',
+                            description:
+                              'Richer element match used alongside `anchor`.',
+                            required: ['selector', 'text', 'tag', 'attributes'],
+                            properties: {
+                              selector: {
+                                type: 'string',
+                              },
+                              text: {
+                                type: 'string',
+                                description: 'Visible text of the element.',
+                              },
+                              tag: {
+                                type: 'string',
+                                description: 'HTML tag name.',
+                              },
+                              attributes: {
+                                type: 'object',
+                              },
+                              strategy: {
+                                type: 'string',
+                                enum: ['strict', 'fallback', 'selector_only'],
+                              },
+                            },
+                          },
+                          position: {
+                            type: 'string',
+                            enum: ['auto', 'top', 'bottom', 'left', 'right'],
+                          },
+                          alignment: {
+                            type: 'string',
+                            enum: ['center', 'top', 'bottom', 'left', 'right'],
+                          },
+                          offset: {
+                            type: 'object',
+                            description: 'Both `x` and `y` are required.',
+                            required: ['x', 'y'],
+                            properties: {
+                              x: {
+                                type: 'string',
+                                description: 'CSS length, for example `0px`.',
+                              },
+                              y: {
+                                type: 'string',
+                                description: 'CSS length, for example `0px`.',
+                              },
+                            },
+                          },
+                          pointer: {
+                            type: 'object',
+                            required: ['type'],
+                            properties: {
+                              type: {
+                                type: 'string',
+                                enum: ['beacon', 'arrow'],
+                              },
+                            },
+                          },
+                          isOpenByDefault: {
+                            type: 'boolean',
+                          },
+                          openOnHover: {
+                            type: 'boolean',
+                          },
+                          isShowingMask: {
+                            type: 'boolean',
+                            description: 'Dim the rest of the page.',
+                          },
+                          canClickOutsideToClose: {
+                            type: 'boolean',
+                          },
+                          advanceTrigger: {
+                            type: 'string',
+                            description:
+                              'CSS selector whose click advances to the next step.',
+                          },
+                          disableAutoAdvanceOnClick: {
+                            type: 'boolean',
+                          },
+                          skipIfNotFound: {
+                            type: 'boolean',
+                            description:
+                              'Skip the step when the anchor is missing.',
+                          },
+                        },
+                      },
+                      {
+                        type: 'object',
+                        required: ['type', 'anchor', 'showOn', 'marker'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'tooltip',
+                          },
+                          anchor: {
+                            type: 'string',
+                            description:
+                              'CSS selector the tooltip attaches to.',
+                          },
+                          showOn: {
+                            type: 'string',
+                            enum: ['hover', 'click'],
+                          },
+                          marker: {
+                            description:
+                              'The marker users hover or click to open the tooltip. Every marker type\nalso accepts `width` (number) and `elementIsMarker` (boolean).\n',
+                            oneOf: [
+                              {
+                                type: 'object',
+                                required: ['type', 'positioning'],
+                                properties: {
+                                  type: {
+                                    type: 'string',
+                                    const: 'beacon',
+                                  },
+                                  positioning: {
+                                    type: 'object',
+                                    required: ['position', 'offset'],
+                                    properties: {
+                                      position: {
+                                        type: 'string',
+                                        enum: [
+                                          'left',
+                                          'right',
+                                          'inline_left',
+                                          'inline_right',
+                                        ],
+                                      },
+                                      offset: {
+                                        type: 'object',
+                                        description:
+                                          'Both `x` and `y` are required.',
+                                        required: ['x', 'y'],
+                                        properties: {
+                                          x: {
+                                            type: 'string',
+                                            description:
+                                              'CSS length, for example `0px`.',
+                                          },
+                                          y: {
+                                            type: 'string',
+                                            description:
+                                              'CSS length, for example `0px`.',
+                                          },
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              },
+                              {
+                                type: 'object',
+                                required: ['type', 'icon', 'positioning'],
+                                properties: {
+                                  type: {
+                                    type: 'string',
+                                    const: 'icon',
+                                  },
+                                  icon: {
+                                    type: 'string',
+                                    enum: [
+                                      'helpCircle',
+                                      'helpSquare',
+                                      'infoCircle',
+                                      'bookClosed',
+                                      'lightBulb',
+                                      'lightning',
+                                    ],
+                                  },
+                                  positioning: {
+                                    type: 'object',
+                                    required: ['position', 'offset'],
+                                    properties: {
+                                      position: {
+                                        type: 'string',
+                                        enum: [
+                                          'left',
+                                          'right',
+                                          'inline_left',
+                                          'inline_right',
+                                        ],
+                                      },
+                                      offset: {
+                                        type: 'object',
+                                        description:
+                                          'Both `x` and `y` are required.',
+                                        required: ['x', 'y'],
+                                        properties: {
+                                          x: {
+                                            type: 'string',
+                                            description:
+                                              'CSS length, for example `0px`.',
+                                          },
+                                          y: {
+                                            type: 'string',
+                                            description:
+                                              'CSS length, for example `0px`.',
+                                          },
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              },
+                              {
+                                type: 'object',
+                                required: ['type', 'source', 'positioning'],
+                                properties: {
+                                  type: {
+                                    type: 'string',
+                                    const: 'image',
+                                  },
+                                  source: {
+                                    type: 'string',
+                                    description: 'Image URL.',
+                                  },
+                                  positioning: {
+                                    type: 'object',
+                                    required: ['position', 'offset'],
+                                    properties: {
+                                      position: {
+                                        type: 'string',
+                                        enum: [
+                                          'left',
+                                          'right',
+                                          'inline_left',
+                                          'inline_right',
+                                        ],
+                                      },
+                                      offset: {
+                                        type: 'object',
+                                        description:
+                                          'Both `x` and `y` are required.',
+                                        required: ['x', 'y'],
+                                        properties: {
+                                          x: {
+                                            type: 'string',
+                                            description:
+                                              'CSS length, for example `0px`.',
+                                          },
+                                          y: {
+                                            type: 'string',
+                                            description:
+                                              'CSS length, for example `0px`.',
+                                          },
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              },
+                            ],
+                          },
+                          anchorSelector: {
+                            type: 'object',
+                            description:
+                              'Richer element match used alongside `anchor`.',
+                            required: ['selector', 'text', 'tag', 'attributes'],
+                            properties: {
+                              selector: {
+                                type: 'string',
+                              },
+                              text: {
+                                type: 'string',
+                                description: 'Visible text of the element.',
+                              },
+                              tag: {
+                                type: 'string',
+                                description: 'HTML tag name.',
+                              },
+                              attributes: {
+                                type: 'object',
+                              },
+                              strategy: {
+                                type: 'string',
+                                enum: ['strict', 'fallback', 'selector_only'],
+                              },
+                            },
+                          },
+                          pointer: {
+                            type: 'object',
+                            required: ['type'],
+                            properties: {
+                              type: {
+                                type: 'string',
+                                enum: ['arrow', 'none'],
+                              },
+                            },
+                          },
+                        },
+                      },
+                      {
+                        type: 'object',
+                        required: ['type', 'anchor', 'position'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'card',
+                          },
+                          anchor: {
+                            type: 'string',
+                            description: 'CSS selector the card attaches to.',
+                          },
+                          position: {
+                            type: 'string',
+                            enum: [
+                              'prepend',
+                              'append',
+                              'replace',
+                              'before',
+                              'after',
+                            ],
+                          },
+                          anchorSelector: {
+                            type: 'object',
+                            description:
+                              'Richer element match used alongside `anchor`.',
+                            required: ['selector', 'text', 'tag', 'attributes'],
+                            properties: {
+                              selector: {
+                                type: 'string',
+                              },
+                              text: {
+                                type: 'string',
+                                description: 'Visible text of the element.',
+                              },
+                              tag: {
+                                type: 'string',
+                                description: 'HTML tag name.',
+                              },
+                              attributes: {
+                                type: 'object',
+                              },
+                              strategy: {
+                                type: 'string',
+                                enum: ['strict', 'fallback', 'selector_only'],
+                              },
+                            },
+                          },
+                          alignment: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                          cardWidth: {
+                            type: 'object',
+                            required: ['type'],
+                            properties: {
+                              type: {
+                                type: 'string',
+                                enum: ['auto', 'fixed', 'full'],
+                              },
+                              value: {
+                                type: 'number',
+                                description: 'Pixels, used with `fixed`.',
+                              },
+                            },
+                          },
+                          cardHeight: {
+                            type: 'object',
+                            required: ['type'],
+                            properties: {
+                              type: {
+                                type: 'string',
+                                enum: ['auto', 'fixed', 'full'],
+                              },
+                              value: {
+                                type: 'number',
+                                description: 'Pixels, used with `fixed`.',
+                              },
+                            },
+                          },
+                          cardMargin: {
+                            type: 'object',
+                            required: ['top', 'right', 'bottom', 'left'],
+                            properties: {
+                              top: {
+                                type: 'number',
+                              },
+                              right: {
+                                type: 'number',
+                              },
+                              bottom: {
+                                type: 'number',
+                              },
+                              left: {
+                                type: 'number',
+                              },
+                            },
+                          },
+                        },
+                      },
+                      {
+                        type: 'object',
+                        required: ['type'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'checklist',
+                          },
+                          layout: {
+                            type: 'string',
+                            const: 'classic',
+                          },
+                          footerLayout: {
+                            type: 'string',
+                            const: 'classic',
+                          },
+                        },
+                      },
+                    ],
+                  },
+                  content: {
+                    type: 'array',
+                    description:
+                      "The step body: content blocks rendered top to bottom, below the step\n`title`. `meta` keys are camelCase. Keep a block's existing `uuid` when\nyou edit it, because survey responses are keyed by it; a block sent\nwithout one (or with `null`) is given one on save. To change one block,\nsend the step's whole `content` array back with that block edited. Send\n`[]` for an empty step, not `null`.\n\nA step can have at most one `markdown` block, one `image` or one `video`\n(not both), two buttons, ten survey questions, and ten `survey_hidden`\nfields. Survey question blocks are only allowed in surveys, and only on\nsteps with the `classic` or `vertical` layout. A checklist item can have\nat most one button. A snooze button needs the variant's `snooze_label`.\n",
+                    items: {
+                      description:
+                        'One content block. `type` selects the block and the shape of `meta`.',
+                      oneOf: [
+                        {
+                          type: 'object',
+                          description: 'Body text.',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              const: 'markdown',
+                            },
+                            meta: {
+                              type: 'object',
+                              required: ['value'],
+                              properties: {
+                                value: {
+                                  type: 'string',
+                                  description:
+                                    'Markdown text. Inline HTML is allowed and is sanitized on save.',
+                                },
+                                alignment: {
+                                  type: 'string',
+                                  enum: ['start', 'center', 'end'],
+                                },
+                                textAnimation: {
+                                  type: 'string',
+                                  const: 'typewriter',
+                                },
+                              },
+                            },
+                          },
+                        },
+                        {
+                          type: 'object',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              const: 'image',
+                            },
+                            meta: {
+                              type: 'object',
+                              required: ['src', 'filename', 'size'],
+                              properties: {
+                                src: {
+                                  type: 'string',
+                                  description: 'Image URL.',
+                                },
+                                filename: {
+                                  type: 'string',
+                                },
+                                size: {
+                                  type: 'string',
+                                },
+                                altText: {
+                                  type: 'string',
+                                },
+                                style: {
+                                  type: 'object',
+                                  properties: {
+                                    scale: {
+                                      type: 'string',
+                                    },
+                                    radius: {
+                                      type: 'string',
+                                    },
+                                    fit: {
+                                      type: 'string',
+                                      enum: ['cover', 'contain'],
+                                    },
+                                    height: {
+                                      type: 'string',
+                                    },
+                                  },
+                                },
+                                action: {
+                                  type: 'object',
+                                  description:
+                                    'Optional link opened when the image is clicked. No other action type is allowed.',
+                                  required: ['type', 'value'],
+                                  properties: {
+                                    type: {
+                                      type: 'string',
+                                      const: 'link',
+                                    },
+                                    value: {
+                                      type: 'string',
+                                      description: 'URL to open.',
+                                    },
+                                    operation: {
+                                      type: 'string',
+                                      enum: ['self', 'blank', 'router'],
+                                    },
+                                  },
+                                },
+                              },
+                            },
+                          },
+                        },
+                        {
+                          type: 'object',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              const: 'video',
+                            },
+                            meta: {
+                              type: 'object',
+                              required: ['type', 'src'],
+                              properties: {
+                                type: {
+                                  type: 'string',
+                                  const: 'url',
+                                },
+                                src: {
+                                  type: 'string',
+                                  description:
+                                    'Video URL, for example a YouTube, Vimeo or Loom link.',
+                                },
+                                style: {
+                                  type: 'object',
+                                  properties: {
+                                    radius: {
+                                      type: 'string',
+                                    },
+                                  },
+                                },
+                              },
+                            },
+                          },
+                        },
+                        {
+                          type: 'object',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              const: 'button',
+                            },
+                            meta: {
+                              type: 'object',
+                              properties: {
+                                label: {
+                                  type: 'string',
+                                },
+                                buttonType: {
+                                  type: 'string',
+                                  enum: ['primary', 'secondary', 'snooze'],
+                                },
+                                action: {
+                                  type: 'object',
+                                  required: ['type'],
+                                  properties: {
+                                    type: {
+                                      type: 'string',
+                                      description:
+                                        "Common actions:\n- `step_forward`, `step_back`: go to the next or previous step.\n- `complete`: finish the guide or survey.\n- `dismiss`: close it.\n- `snooze`: hide it for a while, with optional `interval` (`hour`, `day`, `week`) and `value`.\n- `go_to_step`: jump to a step. `value` is the 0-based position of the step in the variant's `steps`, not its id.\n- `link`: open the URL in `value`; `operation` is `self` (same tab), `blank` (new tab) or `router`.\n- `nudge`: start another guide or survey. `value` is its numeric id, and `productType` is `guide` or `survey`.\n- `no_action`: no action of its own. The button still advances: to the next step, or on the last step it finishes the guide or survey. The dashboard's survey templates use it for the submit button. It does not keep the user on the step; `stay_on_step` does.\n\nButtons built in the dashboard can also use `stay_on_step`,\n`click` (`value` is a CSS selector), `callback`, `app_review`,\n`open_resource_center`, `open_ai_assistant`, `open_chat`, `document`,\n`video`, and `use_conditional_logic`. Send those back unchanged.\n",
+                                    },
+                                  },
+                                },
+                                grow: {
+                                  type: 'boolean',
+                                  description:
+                                    'Stretch the button to fill the footer row.',
+                                },
+                                width: {
+                                  type: 'string',
+                                  description: 'CSS width, for example `100%`.',
+                                },
+                                actions: {
+                                  type: 'object',
+                                  description:
+                                    'Optional action sequence the dashboard writes for buttons with side\neffects: `{type: "action_sequence", navigation: <action>, effects: [<action>]}`.\nWhen present, the SDK runs it instead of `action`, so update both or\nneither.\n',
+                                },
+                              },
+                            },
+                          },
+                        },
+                        {
+                          type: 'object',
+                          description:
+                            'Free-text survey question. Put the question itself in a `markdown` block or the step `title`.',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              description:
+                                '`survey_text` is a multi-line answer; `survey_text_short` is a single line.',
+                              enum: ['survey_text', 'survey_text_short'],
+                            },
+                            meta: {
+                              type: 'object',
+                              required: ['prompt'],
+                              properties: {
+                                prompt: {
+                                  type: 'string',
+                                  description:
+                                    'Placeholder shown in the empty answer field. Required; send `""` for none.',
+                                },
+                                label: {
+                                  type: 'string',
+                                },
+                                ariaLabel: {
+                                  type: 'string',
+                                },
+                                prefill: {
+                                  type: 'object',
+                                  description: '`survey_text_short` only.',
+                                  required: ['enabled', 'userProperty'],
+                                  properties: {
+                                    enabled: {
+                                      type: 'boolean',
+                                    },
+                                    userProperty: {
+                                      type: 'string',
+                                      description:
+                                        'User property whose value fills the answer.',
+                                    },
+                                  },
+                                },
+                                validation: {
+                                  type: 'object',
+                                  properties: {
+                                    required: {
+                                      type: 'object',
+                                      required: ['value'],
+                                      properties: {
+                                        value: {
+                                          type: 'boolean',
+                                        },
+                                        message: {
+                                          type: ['string', 'null'],
+                                          description:
+                                            'Error shown when a required question is left empty. Required when `value` is `true`.',
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              },
+                            },
+                          },
+                        },
+                        {
+                          type: 'object',
+                          description: 'Multiple-choice survey question.',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              const: 'survey_list',
+                            },
+                            meta: {
+                              type: 'object',
+                              required: ['options', 'listType', 'displayType'],
+                              properties: {
+                                options: {
+                                  type: 'array',
+                                  items: {
+                                    type: 'string',
+                                  },
+                                },
+                                listType: {
+                                  type: 'string',
+                                  enum: ['single', 'multiple'],
+                                },
+                                displayType: {
+                                  type: 'string',
+                                  enum: ['list', 'dropdown', 'grid'],
+                                },
+                                isOrderRandom: {
+                                  type: 'boolean',
+                                },
+                                otherOption: {
+                                  type: 'object',
+                                  required: [
+                                    'enabled',
+                                    'label',
+                                    'placeholderLabel',
+                                  ],
+                                  properties: {
+                                    enabled: {
+                                      type: 'boolean',
+                                    },
+                                    label: {
+                                      type: 'string',
+                                    },
+                                    placeholderLabel: {
+                                      type: 'string',
+                                    },
+                                  },
+                                },
+                                label: {
+                                  type: 'string',
+                                },
+                                validation: {
+                                  type: 'object',
+                                  properties: {
+                                    required: {
+                                      type: 'object',
+                                      required: ['value'],
+                                      properties: {
+                                        value: {
+                                          type: 'boolean',
+                                        },
+                                        message: {
+                                          type: ['string', 'null'],
+                                          description:
+                                            'Error shown when a required question is left empty. Required when `value` is `true`.',
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              },
+                            },
+                          },
+                        },
+                        {
+                          type: 'object',
+                          description: 'Rating survey question.',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              const: 'survey_rating',
+                            },
+                            meta: {
+                              type: 'object',
+                              required: [
+                                'type',
+                                'options',
+                                'lowerLabel',
+                                'upperLabel',
+                              ],
+                              properties: {
+                                type: {
+                                  type: 'string',
+                                  description:
+                                    '`nps` is a 0–10 scale and takes `options: 10`.',
+                                  enum: ['stars', 'numbers', 'emojis', 'nps'],
+                                },
+                                options: {
+                                  type: 'integer',
+                                  description:
+                                    'Number of choices on the scale. Allowed values depend on `type`:\n`stars` 3 or 5, `numbers` 3, 5, 7 or 10, `emojis` 2, 3 or 5, and\n`nps` 10.\n',
+                                },
+                                emojis: {
+                                  type: 'array',
+                                  description:
+                                    'Exactly one emoji per option. Required when `type` is `emojis`.',
+                                  items: {
+                                    type: 'string',
+                                  },
+                                },
+                                lowerLabel: {
+                                  type: 'string',
+                                },
+                                upperLabel: {
+                                  type: 'string',
+                                },
+                                label: {
+                                  type: 'string',
+                                },
+                                validation: {
+                                  type: 'object',
+                                  properties: {
+                                    required: {
+                                      type: 'object',
+                                      required: ['value'],
+                                      properties: {
+                                        value: {
+                                          type: 'boolean',
+                                        },
+                                        message: {
+                                          type: ['string', 'null'],
+                                          description:
+                                            'Error shown when a required question is left empty. Required when `value` is `true`.',
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              },
+                            },
+                          },
+                        },
+                        {
+                          type: 'object',
+                          description:
+                            'Not shown to the user. Adds a value to each survey response.',
+                          required: ['type', 'meta'],
+                          properties: {
+                            uuid: {
+                              type: ['string', 'null'],
+                            },
+                            type: {
+                              type: 'string',
+                              const: 'survey_hidden',
+                            },
+                            meta: {
+                              type: 'object',
+                              required: ['label', 'source'],
+                              properties: {
+                                label: {
+                                  type: 'string',
+                                },
+                                source: {
+                                  oneOf: [
+                                    {
+                                      type: 'object',
+                                      required: ['type', 'value'],
+                                      properties: {
+                                        type: {
+                                          type: 'string',
+                                          const: 'static',
+                                        },
+                                        value: {
+                                          type: 'string',
+                                          description: 'The value to record.',
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      required: ['type', 'property'],
+                                      properties: {
+                                        type: {
+                                          type: 'string',
+                                          const: 'event_property',
+                                        },
+                                        property: {
+                                          type: 'string',
+                                          description:
+                                            'Property of the event that triggered the survey.',
+                                        },
+                                      },
+                                    },
+                                  ],
+                                },
+                              },
+                            },
+                          },
+                        },
+                      ],
+                    },
+                  },
+                  content_v2: {
+                    description:
+                      "Block-builder layout: a tree of `layout` containers whose `children`\nare containers or content blocks, including the step's `title` block.\nReturned only on steps built in the block builder; when present, the\ndashboard and SDK render this tree, not `title` and `content`.\n\nOn update, only accepted on resources that already have a step with a\ntree; a flat-only guide or survey can't be converted through the API.\nOn create, any step may take one, so a resource read with `content_v2`\ncan be copied. Block `uuid`s must be unique within the step. Keep a block's\nexisting `uuid` when you edit it, because survey responses are keyed by\nit; a block sent without one is given one on save. The saved tree is\nnormalized to the shape the block builder saves, and the step title is\ntaken from its `title` block. On a step with a tree, send `title` and\n`content` only together with `content_v2`. Not supported on banner or\nchecklist steps or on mobile platforms. `null` switches the step back\nto `content`.\n",
+                    oneOf: [
+                      {
+                        type: 'object',
+                        description:
+                          'A block-builder container. `children` are containers or content blocks,\nplus the `title` and `step_counter` blocks that only exist in trees.\n',
+                        required: ['type', 'children'],
+                        properties: {
+                          type: {
+                            type: 'string',
+                            const: 'layout',
+                          },
+                          children: {
+                            type: 'array',
+                            items: {
+                              oneOf: [
+                                {
+                                  type: 'object',
+                                  description:
+                                    'A block-builder container. `children` are containers or content blocks,\nplus the `title` and `step_counter` blocks that only exist in trees.\n',
+                                },
+                                {
+                                  description:
+                                    'One content block. `type` selects the block and the shape of `meta`.',
+                                  oneOf: [
+                                    {
+                                      type: 'object',
+                                      description: 'Body text.',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          const: 'markdown',
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          required: ['value'],
+                                          properties: {
+                                            value: {
+                                              type: 'string',
+                                              description:
+                                                'Markdown text. Inline HTML is allowed and is sanitized on save.',
+                                            },
+                                            alignment: {
+                                              type: 'string',
+                                              enum: ['start', 'center', 'end'],
+                                            },
+                                            textAnimation: {
+                                              type: 'string',
+                                              const: 'typewriter',
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          const: 'image',
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          required: ['src', 'filename', 'size'],
+                                          properties: {
+                                            src: {
+                                              type: 'string',
+                                              description: 'Image URL.',
+                                            },
+                                            filename: {
+                                              type: 'string',
+                                            },
+                                            size: {
+                                              type: 'string',
+                                            },
+                                            altText: {
+                                              type: 'string',
+                                            },
+                                            style: {
+                                              type: 'object',
+                                              properties: {
+                                                scale: {
+                                                  type: 'string',
+                                                },
+                                                radius: {
+                                                  type: 'string',
+                                                },
+                                                fit: {
+                                                  type: 'string',
+                                                  enum: ['cover', 'contain'],
+                                                },
+                                                height: {
+                                                  type: 'string',
+                                                },
+                                              },
+                                            },
+                                            action: {
+                                              type: 'object',
+                                              description:
+                                                'Optional link opened when the image is clicked. No other action type is allowed.',
+                                              required: ['type', 'value'],
+                                              properties: {
+                                                type: {
+                                                  type: 'string',
+                                                  const: 'link',
+                                                },
+                                                value: {
+                                                  type: 'string',
+                                                  description: 'URL to open.',
+                                                },
+                                                operation: {
+                                                  type: 'string',
+                                                  enum: [
+                                                    'self',
+                                                    'blank',
+                                                    'router',
+                                                  ],
+                                                },
+                                              },
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          const: 'video',
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          required: ['type', 'src'],
+                                          properties: {
+                                            type: {
+                                              type: 'string',
+                                              const: 'url',
+                                            },
+                                            src: {
+                                              type: 'string',
+                                              description:
+                                                'Video URL, for example a YouTube, Vimeo or Loom link.',
+                                            },
+                                            style: {
+                                              type: 'object',
+                                              properties: {
+                                                radius: {
+                                                  type: 'string',
+                                                },
+                                              },
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          const: 'button',
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          properties: {
+                                            label: {
+                                              type: 'string',
+                                            },
+                                            buttonType: {
+                                              type: 'string',
+                                              enum: [
+                                                'primary',
+                                                'secondary',
+                                                'snooze',
+                                              ],
+                                            },
+                                            action: {
+                                              type: 'object',
+                                              required: ['type'],
+                                              properties: {
+                                                type: {
+                                                  type: 'string',
+                                                  description:
+                                                    "Common actions:\n- `step_forward`, `step_back`: go to the next or previous step.\n- `complete`: finish the guide or survey.\n- `dismiss`: close it.\n- `snooze`: hide it for a while, with optional `interval` (`hour`, `day`, `week`) and `value`.\n- `go_to_step`: jump to a step. `value` is the 0-based position of the step in the variant's `steps`, not its id.\n- `link`: open the URL in `value`; `operation` is `self` (same tab), `blank` (new tab) or `router`.\n- `nudge`: start another guide or survey. `value` is its numeric id, and `productType` is `guide` or `survey`.\n- `no_action`: no action of its own. The button still advances: to the next step, or on the last step it finishes the guide or survey. The dashboard's survey templates use it for the submit button. It does not keep the user on the step; `stay_on_step` does.\n\nButtons built in the dashboard can also use `stay_on_step`,\n`click` (`value` is a CSS selector), `callback`, `app_review`,\n`open_resource_center`, `open_ai_assistant`, `open_chat`, `document`,\n`video`, and `use_conditional_logic`. Send those back unchanged.\n",
+                                                },
+                                              },
+                                            },
+                                            grow: {
+                                              type: 'boolean',
+                                              description:
+                                                'Stretch the button to fill the footer row.',
+                                            },
+                                            width: {
+                                              type: 'string',
+                                              description:
+                                                'CSS width, for example `100%`.',
+                                            },
+                                            actions: {
+                                              type: 'object',
+                                              description:
+                                                'Optional action sequence the dashboard writes for buttons with side\neffects: `{type: "action_sequence", navigation: <action>, effects: [<action>]}`.\nWhen present, the SDK runs it instead of `action`, so update both or\nneither.\n',
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      description:
+                                        'Free-text survey question. Put the question itself in a `markdown` block or the step `title`.',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          description:
+                                            '`survey_text` is a multi-line answer; `survey_text_short` is a single line.',
+                                          enum: [
+                                            'survey_text',
+                                            'survey_text_short',
+                                          ],
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          required: ['prompt'],
+                                          properties: {
+                                            prompt: {
+                                              type: 'string',
+                                              description:
+                                                'Placeholder shown in the empty answer field. Required; send `""` for none.',
+                                            },
+                                            label: {
+                                              type: 'string',
+                                            },
+                                            ariaLabel: {
+                                              type: 'string',
+                                            },
+                                            prefill: {
+                                              type: 'object',
+                                              description:
+                                                '`survey_text_short` only.',
+                                              required: [
+                                                'enabled',
+                                                'userProperty',
+                                              ],
+                                              properties: {
+                                                enabled: {
+                                                  type: 'boolean',
+                                                },
+                                                userProperty: {
+                                                  type: 'string',
+                                                  description:
+                                                    'User property whose value fills the answer.',
+                                                },
+                                              },
+                                            },
+                                            validation: {
+                                              type: 'object',
+                                              properties: {
+                                                required: {
+                                                  type: 'object',
+                                                  required: ['value'],
+                                                  properties: {
+                                                    value: {
+                                                      type: 'boolean',
+                                                    },
+                                                    message: {
+                                                      type: ['string', 'null'],
+                                                      description:
+                                                        'Error shown when a required question is left empty. Required when `value` is `true`.',
+                                                    },
+                                                  },
+                                                },
+                                              },
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      description:
+                                        'Multiple-choice survey question.',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          const: 'survey_list',
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          required: [
+                                            'options',
+                                            'listType',
+                                            'displayType',
+                                          ],
+                                          properties: {
+                                            options: {
+                                              type: 'array',
+                                              items: {
+                                                type: 'string',
+                                              },
+                                            },
+                                            listType: {
+                                              type: 'string',
+                                              enum: ['single', 'multiple'],
+                                            },
+                                            displayType: {
+                                              type: 'string',
+                                              enum: [
+                                                'list',
+                                                'dropdown',
+                                                'grid',
+                                              ],
+                                            },
+                                            isOrderRandom: {
+                                              type: 'boolean',
+                                            },
+                                            otherOption: {
+                                              type: 'object',
+                                              required: [
+                                                'enabled',
+                                                'label',
+                                                'placeholderLabel',
+                                              ],
+                                              properties: {
+                                                enabled: {
+                                                  type: 'boolean',
+                                                },
+                                                label: {
+                                                  type: 'string',
+                                                },
+                                                placeholderLabel: {
+                                                  type: 'string',
+                                                },
+                                              },
+                                            },
+                                            label: {
+                                              type: 'string',
+                                            },
+                                            validation: {
+                                              type: 'object',
+                                              properties: {
+                                                required: {
+                                                  type: 'object',
+                                                  required: ['value'],
+                                                  properties: {
+                                                    value: {
+                                                      type: 'boolean',
+                                                    },
+                                                    message: {
+                                                      type: ['string', 'null'],
+                                                      description:
+                                                        'Error shown when a required question is left empty. Required when `value` is `true`.',
+                                                    },
+                                                  },
+                                                },
+                                              },
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      description: 'Rating survey question.',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          const: 'survey_rating',
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          required: [
+                                            'type',
+                                            'options',
+                                            'lowerLabel',
+                                            'upperLabel',
+                                          ],
+                                          properties: {
+                                            type: {
+                                              type: 'string',
+                                              description:
+                                                '`nps` is a 0–10 scale and takes `options: 10`.',
+                                              enum: [
+                                                'stars',
+                                                'numbers',
+                                                'emojis',
+                                                'nps',
+                                              ],
+                                            },
+                                            options: {
+                                              type: 'integer',
+                                              description:
+                                                'Number of choices on the scale. Allowed values depend on `type`:\n`stars` 3 or 5, `numbers` 3, 5, 7 or 10, `emojis` 2, 3 or 5, and\n`nps` 10.\n',
+                                            },
+                                            emojis: {
+                                              type: 'array',
+                                              description:
+                                                'Exactly one emoji per option. Required when `type` is `emojis`.',
+                                              items: {
+                                                type: 'string',
+                                              },
+                                            },
+                                            lowerLabel: {
+                                              type: 'string',
+                                            },
+                                            upperLabel: {
+                                              type: 'string',
+                                            },
+                                            label: {
+                                              type: 'string',
+                                            },
+                                            validation: {
+                                              type: 'object',
+                                              properties: {
+                                                required: {
+                                                  type: 'object',
+                                                  required: ['value'],
+                                                  properties: {
+                                                    value: {
+                                                      type: 'boolean',
+                                                    },
+                                                    message: {
+                                                      type: ['string', 'null'],
+                                                      description:
+                                                        'Error shown when a required question is left empty. Required when `value` is `true`.',
+                                                    },
+                                                  },
+                                                },
+                                              },
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'object',
+                                      description:
+                                        'Not shown to the user. Adds a value to each survey response.',
+                                      required: ['type', 'meta'],
+                                      properties: {
+                                        uuid: {
+                                          type: ['string', 'null'],
+                                        },
+                                        type: {
+                                          type: 'string',
+                                          const: 'survey_hidden',
+                                        },
+                                        meta: {
+                                          type: 'object',
+                                          required: ['label', 'source'],
+                                          properties: {
+                                            label: {
+                                              type: 'string',
+                                            },
+                                            source: {
+                                              oneOf: [
+                                                {
+                                                  type: 'object',
+                                                  required: ['type', 'value'],
+                                                  properties: {
+                                                    type: {
+                                                      type: 'string',
+                                                      const: 'static',
+                                                    },
+                                                    value: {
+                                                      type: 'string',
+                                                      description:
+                                                        'The value to record.',
+                                                    },
+                                                  },
+                                                },
+                                                {
+                                                  type: 'object',
+                                                  required: [
+                                                    'type',
+                                                    'property',
+                                                  ],
+                                                  properties: {
+                                                    type: {
+                                                      type: 'string',
+                                                      const: 'event_property',
+                                                    },
+                                                    property: {
+                                                      type: 'string',
+                                                      description:
+                                                        'Property of the event that triggered the survey.',
+                                                    },
+                                                  },
+                                                },
+                                              ],
+                                            },
+                                          },
+                                        },
+                                      },
+                                    },
+                                  ],
+                                },
+                                {
+                                  type: 'object',
+                                  description:
+                                    'The step title inside a block-builder tree.',
+                                  required: ['type', 'meta'],
+                                  properties: {
+                                    uuid: {
+                                      type: ['string', 'null'],
+                                    },
+                                    type: {
+                                      type: 'string',
+                                      const: 'title',
+                                    },
+                                    meta: {
+                                      type: 'object',
+                                      required: ['value'],
+                                      properties: {
+                                        value: {
+                                          type: 'string',
+                                        },
+                                        alignment: {
+                                          type: 'string',
+                                          enum: ['start', 'center', 'end'],
+                                        },
+                                        textAnimation: {
+                                          type: 'string',
+                                          const: 'typewriter',
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                                {
+                                  type: 'object',
+                                  description:
+                                    'Shows the step number inside a block-builder tree.',
+                                  required: ['type', 'meta'],
+                                  properties: {
+                                    uuid: {
+                                      type: ['string', 'null'],
+                                    },
+                                    type: {
+                                      type: 'string',
+                                      const: 'step_counter',
+                                    },
+                                    meta: {
+                                      type: 'object',
+                                      properties: {
+                                        format: {
+                                          type: 'string',
+                                          enum: ['numeric', 'verbose'],
+                                        },
+                                      },
+                                    },
+                                  },
+                                },
+                              ],
+                            },
+                          },
+                          id: {
+                            type: 'string',
+                            description:
+                              'Container id, unique within the step.',
+                          },
+                          direction: {
+                            type: 'string',
+                            enum: ['row', 'column'],
+                          },
+                          justify: {
+                            type: 'string',
+                            enum: [
+                              'start',
+                              'center',
+                              'end',
+                              'space-between',
+                              'space-around',
+                            ],
+                          },
+                          align: {
+                            type: 'string',
+                            enum: ['start', 'center', 'end'],
+                          },
+                          gap: {
+                            type: 'string',
+                            description: 'CSS length, for example `8px`.',
+                          },
+                          padding: {
+                            type: 'string',
+                          },
+                          margin: {
+                            type: 'string',
+                          },
+                          pinned: {
+                            type: 'boolean',
+                          },
+                          wrap: {
+                            type: 'boolean',
+                          },
+                          overflow: {
+                            type: 'string',
+                            enum: ['auto', 'hidden'],
+                          },
+                          minHeight: {
+                            type: 'string',
+                          },
+                          width: {
+                            type: 'string',
+                          },
+                        },
+                      },
+                      {
+                        type: 'null',
+                      },
+                    ],
+                  },
+                  sort_key: {
+                    type: ['integer', 'null'],
+                    description:
+                      'Ignored on input. Steps are shown in the order of `steps`.',
+                  },
+                },
+              },
+            },
+            translations: {
+              type: 'object',
+              description:
+                'Locale (one of `localization.locales`) to translation key to text.\nMerged into the stored translations: keys you leave out are kept, `null`\nclears a key, and `null` for a locale clears every key in it.\n\nKeys name a field by where it sits in the variant: `display_title`,\n`display_description`, `snooze_label`, `done_label`;\n`steps[<step id>].title`; and block fields as\n`steps[<step id>].blocks[<block uuid>].<field>`, for example\n`content.markdown`, `content.title`, `content.button[primary]`,\n`content.survey_rating.lowerLabel`, or `content.survey_list`. Copy keys\nfrom `translation_status.sources` instead of building them. A key must\nname a field that has default-locale text.\n',
+            },
+          },
+        },
+      },
+      {
+        name: 'latest_version',
+        required: true,
+        aliases: ['latest-version', 'latest_version'],
+        type: 'integer',
+        nullable: false,
+        description:
+          'Expected `latest_version` from the last GET with\n`include_unpublished_changes=true`.\n',
+      },
+    ],
+  },
+  {
+    command: ['themes', 'list'],
+    method: 'GET',
+    operationId: 'listThemes',
+    path: '/v1/projects/{project_id}/themes',
+    requiredScopes: ['guides:read', 'surveys:read'],
+    summary: 'List themes',
+    description:
+      "Returns the guides and surveys themes in the project, newest first.\nResults use the standard Developer API list envelope with cursor\npagination (`cursor`, `limit`). List items omit `config`; get a theme\nby id to read it.\n\nInternal themes (per-guide or per-survey overrides) are not listed. Read\nthem by id through a guide or survey's `theme_id`. Assistant themes are\nnot part of this API.\n",
+    successStatus: 200,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'cursor',
+        in: 'query',
+        required: false,
+        aliases: ['cursor', 'next-cursor', 'next_cursor'],
+        type: 'string',
+        description:
+          'Opaque cursor from `pagination.next_cursor` on the previous response.\nNumeric offsets are capped by the underlying search index (10,000 results\nper query). Well-formed pagination stops before that window; requests whose\ncursor would exceed it return 400 `pagination_not_supported`.\n',
+      },
+      {
+        name: 'limit',
+        in: 'query',
+        required: false,
+        aliases: ['limit'],
+        type: 'integer',
+        description: 'Number of items to return. Defaults to 50, max 200.',
+      },
+      {
+        name: 'platform',
+        in: 'query',
+        required: false,
+        aliases: ['platform'],
+        type: 'string',
+      },
+      {
+        name: 'include_archived',
+        in: 'query',
+        required: false,
+        aliases: ['include-archived', 'include_archived'],
+        type: 'boolean',
+      },
+    ],
+    body: [],
+  },
+  {
+    command: ['themes', 'create'],
+    method: 'POST',
+    operationId: 'createTheme',
+    path: '/v1/projects/{project_id}/themes',
+    requiredScopes: ['guides:write', 'surveys:write'],
+    summary: 'Create theme',
+    description:
+      "Creates a guides and surveys theme. Both the live theme and the draft\nstart as Amplitude's built-in default theme, and `config` is merged into\nthe draft (see `ThemeConfigPatch`), so you only send the values you want\nto change. Nothing changes for users until the draft is published in\nAmplitude. The response carries the draft `config`.\n\nThe new theme isn't the default unless the platform has no default theme\nand you can publish theme changes, in which case Amplitude makes it the\ndefault, as it does in the theme editor. A `platform` that isn't enabled\nfor the project returns `400`. Publishing, archiving, and changing the\ndefault theme are not available via API.\n",
+    successStatus: 201,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'Idempotency-Key',
+        in: 'header',
+        required: true,
+        aliases: ['idempotency-key'],
+        type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
+      },
+    ],
+    body: [
+      {
+        name: 'name',
+        required: true,
+        aliases: ['name'],
+        type: 'string',
+        nullable: false,
+      },
+      {
+        name: 'platform',
+        required: false,
+        aliases: ['platform'],
+        type: 'string',
+        nullable: false,
+        enum: ['web', 'ios', 'android', 'react-native', 'desktop', 'flutter'],
+        description:
+          'Target platform. Guides and surveys without an explicit platform are\nreturned as `web`.\n',
+      },
+      {
+        name: 'config',
+        required: false,
+        aliases: ['config'],
+        type: 'object',
+        nullable: false,
+        description:
+          "Partial `ThemeConfig`, merged like a JSON merge patch (RFC 7396): objects\nmerge key by key, and any other value replaces what's there. Unlike RFC\n7396, `null` resets a value to Amplitude's built-in default theme, or\nremoves it where the default has none (for example a component override\nor `customCss`). That works at any level, from one variable up to a whole\nmode.\n",
+        example: {
+          lightMode: {
+            varDefaults: {
+              '--base-accent': 'rgb(120, 86, 255)',
+            },
+          },
+          darkMode: {
+            varDefaults: {
+              '--base-accent': null,
+            },
+          },
+        },
+      },
+    ],
+  },
+  {
+    command: ['themes', 'get'],
+    method: 'GET',
+    operationId: 'getTheme',
+    path: '/v1/projects/{project_id}/themes/{theme_id}',
+    requiredScopes: ['guides:read', 'surveys:read'],
+    summary: 'Get theme',
+    description:
+      'Returns a guides and surveys theme. `config` is the live theme by default.\nArchived themes return `404`.\n',
+    successStatus: 200,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'theme_id',
+        in: 'path',
+        required: true,
+        aliases: ['theme', 'theme-id', 'theme_id'],
+        type: 'string',
+        description: 'Guides and surveys theme identifier.',
+      },
+      {
+        name: 'include_unpublished_changes',
+        in: 'query',
+        required: false,
+        aliases: ['include-unpublished-changes', 'include_unpublished_changes'],
+        type: 'boolean',
+        description:
+          'When true, `config` is the unpublished draft instead of the live\ntheme. Use `has_unpublished_changes` to check whether a draft differs.\n',
+      },
+    ],
+    body: [],
+  },
+  {
+    command: ['themes', 'update'],
+    method: 'PATCH',
+    operationId: 'updateTheme',
+    path: '/v1/projects/{project_id}/themes/{theme_id}',
+    requiredScopes: ['guides:write', 'surveys:write'],
+    summary: 'Update theme',
+    description:
+      "Renames a theme or changes its draft. `config` is merged into the current\ndraft (see `ThemeConfigPatch`): send only the values you want to change,\nand `null` to reset a value to Amplitude's built-in default. The live theme\nis not changed; publish the draft in Amplitude. The response carries the\nfull draft `config`.\n\nTo make sure nobody changed the theme since you read it, send the\n`updated_at` from your last read; if the theme has changed since, the\nupdate returns `409` and nothing is written. Omit `updated_at` to skip the\ncheck: concurrent patches then both apply, and a later one wins for any\nvalue both set. The check runs before the write rather than atomically\nwith it, so it narrows but does not close that window. Internal themes\nreturn `409` with\n`error_code: theme_is_internal`; edit them on their guide or survey in\nAmplitude.\n",
+    successStatus: 200,
+    parameters: [
+      {
+        name: 'project_id',
+        in: 'path',
+        required: true,
+        aliases: ['project', 'project-id', 'project_id'],
+        type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
+      },
+      {
+        name: 'theme_id',
+        in: 'path',
+        required: true,
+        aliases: ['theme', 'theme-id', 'theme_id'],
+        type: 'string',
+        description: 'Guides and surveys theme identifier.',
+      },
+      {
+        name: 'Idempotency-Key',
+        in: 'header',
+        required: true,
+        aliases: ['idempotency-key'],
+        type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
+      },
+    ],
+    body: [
+      {
+        name: 'name',
+        required: false,
+        aliases: ['name'],
+        type: 'string',
+        nullable: false,
+      },
+      {
+        name: 'config',
+        required: false,
+        aliases: ['config'],
+        type: 'object',
+        nullable: false,
+        description:
+          "Partial `ThemeConfig`, merged like a JSON merge patch (RFC 7396): objects\nmerge key by key, and any other value replaces what's there. Unlike RFC\n7396, `null` resets a value to Amplitude's built-in default theme, or\nremoves it where the default has none (for example a component override\nor `customCss`). That works at any level, from one variable up to a whole\nmode.\n",
+        example: {
+          lightMode: {
+            varDefaults: {
+              '--base-accent': 'rgb(120, 86, 255)',
+            },
+          },
+          darkMode: {
+            varDefaults: {
+              '--base-accent': null,
+            },
+          },
+        },
+      },
+      {
+        name: 'updated_at',
+        required: false,
+        aliases: ['updated-at', 'updated_at'],
+        type: 'string',
+        nullable: false,
+        description:
+          'Optional. The `updated_at` from your last read of this theme;\nthe update returns `409` if the theme has changed since.\n',
       },
     ],
   },
@@ -1694,15 +12934,19 @@ export const CLI_OPERATIONS = [
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'cursor',
         in: 'query',
         required: false,
-        aliases: ['cursor'],
+        aliases: ['cursor', 'next-cursor', 'next_cursor'],
         type: 'string',
+        description:
+          'Opaque cursor from `pagination.next_cursor` on the previous response.\nNumeric offsets are capped by the underlying search index (10,000 results\nper query). Well-formed pagination stops before that window; requests whose\ncursor would exceed it return 400 `pagination_not_supported`.\n',
       },
       {
         name: 'limit',
@@ -1710,6 +12954,7 @@ export const CLI_OPERATIONS = [
         required: false,
         aliases: ['limit'],
         type: 'integer',
+        description: 'Number of items to return. Defaults to 50, max 200.',
       },
       {
         name: 'q',
@@ -1717,6 +12962,7 @@ export const CLI_OPERATIONS = [
         required: false,
         aliases: ['q', 'query'],
         type: 'string',
+        description: 'Full-text search query.',
       },
       {
         name: 'partner',
@@ -1724,6 +12970,7 @@ export const CLI_OPERATIONS = [
         required: false,
         aliases: ['partner'],
         type: 'string',
+        description: 'Filter by destination partner key.',
       },
       {
         name: 'enabled',
@@ -1731,6 +12978,7 @@ export const CLI_OPERATIONS = [
         required: false,
         aliases: ['enabled'],
         type: 'boolean',
+        description: 'Filter by enabled/active flag.',
       },
       {
         name: 'kind',
@@ -1738,6 +12986,8 @@ export const CLI_OPERATIONS = [
         required: false,
         aliases: ['kind'],
         type: 'string',
+        description:
+          'Filter by a single connector kind; matches destinations whose `kind` array\ncontains this value.\n',
       },
     ],
     body: [],
@@ -1749,21 +12999,26 @@ export const CLI_OPERATIONS = [
     path: '/v1/projects/{project_id}/destinations',
     requiredScopes: ['destinations:write'],
     summary: 'Create a destination',
+    description:
+      'Always creates a new destination; the server assigns the `id` used for\nevery subsequent lookup. `display_name` is not an identity key, so\nrepeating a create makes another destination. When `dry_run=true`, returns\na plan envelope without mutating. Credential config (secret, OAuth,\nservice account, custom HTTP header, ads account, and encrypted text)\nis write-only and omitted from the response.\n',
     successStatus: 200,
     parameters: [
       {
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'dry_run',
         in: 'query',
         required: false,
-        aliases: ['dry-run'],
+        aliases: ['dry-run', 'dry_run'],
         type: 'boolean',
+        description: 'Validate request without performing mutation.',
       },
     ],
     body: [
@@ -1777,7 +13032,7 @@ export const CLI_OPERATIONS = [
       {
         name: 'display_name',
         required: true,
-        aliases: ['display-name'],
+        aliases: ['display-name', 'display_name'],
         type: 'string',
         nullable: false,
       },
@@ -1787,6 +13042,14 @@ export const CLI_OPERATIONS = [
         aliases: ['kind'],
         type: 'array',
         nullable: false,
+        description:
+          "Optional connector kinds. When omitted, the kind is inferred\nfrom the partner's capabilities; a multi-capability partner with\nno kind is rejected as ambiguous. When provided it is\nauthoritative and validated against the partner. The three\nfamilies are mutually exclusive: a subset of [event, identify],\nor [cohort], or [warehouse_export] — never combined.\n",
+        items: {
+          type: 'string',
+          description:
+            'Authoritative connector kind on a destination. `event`/`identify`/`cohort`\nare for streaming and cohort destinations; `warehouse_export` is for\nwarehouse-export destinations. Routing is derived from the array of these\nvalues, so there is no separate routing field. `warehouse_export` cannot\nbe combined with the other kinds.\n',
+          enum: ['event', 'identify', 'cohort', 'warehouse_export'],
+        },
       },
       {
         name: 'config',
@@ -1805,28 +13068,28 @@ export const CLI_OPERATIONS = [
       {
         name: 'event_filter',
         required: false,
-        aliases: ['event-filter'],
+        aliases: ['event-filter', 'event_filter'],
         type: 'object',
         nullable: false,
       },
       {
         name: 'property_mappings',
         required: false,
-        aliases: ['property-mappings'],
+        aliases: ['property-mappings', 'property_mappings'],
         type: 'object',
         nullable: false,
       },
       {
         name: 'send_events',
         required: false,
-        aliases: ['send-events'],
+        aliases: ['send-events', 'send_events'],
         type: 'boolean',
         nullable: false,
       },
       {
         name: 'send_users',
         required: false,
-        aliases: ['send-users'],
+        aliases: ['send-users', 'send_users'],
         type: 'boolean',
         nullable: false,
       },
@@ -1845,8 +13108,10 @@ export const CLI_OPERATIONS = [
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'id',
@@ -1854,6 +13119,7 @@ export const CLI_OPERATIONS = [
         required: true,
         aliases: ['id'],
         type: 'string',
+        description: 'Destination id.',
       },
     ],
     body: [],
@@ -1871,8 +13137,10 @@ export const CLI_OPERATIONS = [
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'id',
@@ -1880,13 +13148,15 @@ export const CLI_OPERATIONS = [
         required: true,
         aliases: ['id'],
         type: 'string',
+        description: 'Destination id.',
       },
       {
         name: 'dry_run',
         in: 'query',
         required: false,
-        aliases: ['dry-run'],
+        aliases: ['dry-run', 'dry_run'],
         type: 'boolean',
+        description: 'Validate request without performing mutation.',
       },
       {
         name: 'If-Match',
@@ -1894,13 +13164,15 @@ export const CLI_OPERATIONS = [
         required: false,
         aliases: ['if-match'],
         type: 'integer',
+        description:
+          'Optimistic concurrency token. Must equal the resource `version` for the\nwrite to proceed; otherwise the API returns 412.\n',
       },
     ],
     body: [
       {
         name: 'display_name',
         required: false,
-        aliases: ['display-name'],
+        aliases: ['display-name', 'display_name'],
         type: 'string',
         nullable: false,
       },
@@ -1910,6 +13182,12 @@ export const CLI_OPERATIONS = [
         aliases: ['kind'],
         type: 'array',
         nullable: false,
+        items: {
+          type: 'string',
+          description:
+            'Authoritative connector kind on a destination. `event`/`identify`/`cohort`\nare for streaming and cohort destinations; `warehouse_export` is for\nwarehouse-export destinations. Routing is derived from the array of these\nvalues, so there is no separate routing field. `warehouse_export` cannot\nbe combined with the other kinds.\n',
+          enum: ['event', 'identify', 'cohort', 'warehouse_export'],
+        },
       },
       {
         name: 'config',
@@ -1928,28 +13206,28 @@ export const CLI_OPERATIONS = [
       {
         name: 'event_filter',
         required: false,
-        aliases: ['event-filter'],
+        aliases: ['event-filter', 'event_filter'],
         type: 'object',
         nullable: false,
       },
       {
         name: 'property_mappings',
         required: false,
-        aliases: ['property-mappings'],
+        aliases: ['property-mappings', 'property_mappings'],
         type: 'object',
         nullable: false,
       },
       {
         name: 'send_events',
         required: false,
-        aliases: ['send-events'],
+        aliases: ['send-events', 'send_events'],
         type: 'boolean',
         nullable: false,
       },
       {
         name: 'send_users',
         required: false,
-        aliases: ['send-users'],
+        aliases: ['send-users', 'send_users'],
         type: 'boolean',
         nullable: false,
       },
@@ -1968,8 +13246,10 @@ export const CLI_OPERATIONS = [
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'id',
@@ -1977,9 +13257,20 @@ export const CLI_OPERATIONS = [
         required: true,
         aliases: ['id'],
         type: 'string',
+        description: 'Destination id.',
       },
     ],
-    body: [],
+    body: [
+      {
+        name: 'test_event_payload',
+        required: false,
+        aliases: ['test-event-payload', 'test_event_payload'],
+        type: 'string',
+        nullable: false,
+        description:
+          "JSON event to send to the destination. Omit the field to use\nthe partner's example event. An empty string is rejected.\n",
+      },
+    ],
   },
   {
     command: ['destinations', 'generate-snowflake-rsa-key'],
@@ -1988,14 +13279,18 @@ export const CLI_OPERATIONS = [
     path: '/v1/projects/{project_id}/snowflake-keys',
     requiredScopes: ['destinations:write'],
     summary: 'Generate an RSA key pair for Snowflake authentication',
+    description:
+      'Generates a Snowflake-compatible RSA key pair. The private key is stored\nserver-side in an ephemeral cache; you receive the public key (paste into\nyour Snowflake user via `ALTER USER <user> SET RSA_PUBLIC_KEY = \'...\'`) and\nan ephemeral ID to pass as `snowflake_private_key_ephemeral_id` in the\ndestination `config` on a subsequent `POST /destinations` for a Snowflake\ndirect-load destination.\n\nThis is the CLI equivalent of the "Generate RSA Key" step in the Amplitude\nUI wizard, so customers do not have to run `openssl genrsa` and manage\nprivate keys locally.\n',
     successStatus: 201,
     parameters: [
       {
         name: 'project_id',
         in: 'path',
         required: true,
-        aliases: ['project', 'project-id'],
+        aliases: ['project', 'project-id', 'project_id'],
         type: 'string',
+        description:
+          'Amplitude project identifier, backed by the canonical app ID.',
       },
       {
         name: 'Idempotency-Key',
@@ -2003,6 +13298,8 @@ export const CLI_OPERATIONS = [
         required: true,
         aliases: ['idempotency-key'],
         type: 'string',
+        description:
+          "Required on write operations. Keys aren't stored yet, so retrying a write\nwith the same key performs it again; a retried create makes another\nresource. Check whether the first attempt succeeded before you retry.\n",
       },
     ],
     body: [],

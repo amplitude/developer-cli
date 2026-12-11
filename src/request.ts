@@ -5,12 +5,17 @@ import {
   apiGlobalOptionAliases,
   flagValue,
   hasFlag,
+  hiddenGlobalOptionAliases,
   isMissingRequiredValue,
   nearestAlias,
   stringFlag,
 } from './args';
 import { usageError } from './cli-error';
 import type { CliBodyProperty, CliOperation } from './generated/cli-manifest';
+import {
+  PROJECT_API_KEY_OPERATION_ID,
+  PROJECT_API_KEY_RAW_FLAG,
+} from './project-api-key';
 import { jsonRecordSchema } from './schemas';
 
 export type QueryValue = boolean | number | string | null | undefined;
@@ -174,6 +179,9 @@ function allowedAliases(operation: CliOperation): Set<string> {
   const aliases = new Set<string>(
     apiGlobalOptionAliases(operation.authentication),
   );
+  if (operation.operationId === PROJECT_API_KEY_OPERATION_ID) {
+    for (const alias of PROJECT_API_KEY_RAW_FLAG.aliases) aliases.add(alias);
+  }
   for (const parameter of operation.parameters) {
     for (const alias of parameter.aliases) {
       aliases.add(alias);
@@ -211,7 +219,11 @@ export function assertFlagsAllowed(
       continue;
     }
 
-    const suggestion = nearestAlias(key, allowed);
+    const hiddenAliases = hiddenGlobalOptionAliases();
+    const suggestion = nearestAlias(
+      key,
+      [...allowed].filter((alias) => !hiddenAliases.has(alias)),
+    );
     const hint = suggestion ? ` Did you mean --${suggestion}?` : '';
     throw usageError(`Unknown flag --${key} for \`${commandLabel}\`.${hint}`);
   }
@@ -282,7 +294,7 @@ export function buildRequest(
 
   for (const property of operation.body) {
     const raw = flagValue(flags, property.aliases);
-    if (property.required && raw === '') {
+    if (property.required && raw === '' && !property.allowEmptyValue) {
       throw usageError(`Missing --${property.aliases[0]} <${property.name}>.`);
     }
     if (

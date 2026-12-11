@@ -1,7 +1,13 @@
 import packageJson from '../package.json';
-import type { GlobalOptionAlias } from './args';
-import { buildCatalog, catalogGroups, findCatalogCommand } from './catalog';
-import type { CatalogCommand, CatalogPositional } from './catalog';
+import type { FlagValue, GlobalOptionAlias } from './args';
+import { hasFlag } from './args';
+import {
+  buildCatalog,
+  catalogGroups,
+  findCatalogCommand,
+  type CatalogCommand,
+  type CatalogPositional,
+} from './catalog';
 import { usageError } from './cli-error';
 import type { CliOperation } from './generated/cli-manifest';
 import { API_SPEC_VERSION, CLI_OPERATIONS } from './generated/cli-manifest';
@@ -147,7 +153,34 @@ export function operationsMatchingPrefix(command: string[]): CliOperation[] {
   );
 }
 
-export function findOperation(command: string[]): CliOperation | undefined {
+export function findOperation(
+  command: string[],
+  flags?: Record<string, FlagValue>,
+): CliOperation | undefined {
+  if (
+    command[0] === 'ai-context' &&
+    (command[1] === 'get' || command[1] === 'set')
+  ) {
+    if (command.length !== 2) {
+      return undefined;
+    }
+    const projectId =
+      flags !== undefined &&
+      hasFlag(flags, ['project', 'project-id', 'project_id']);
+    const verb = command[1];
+    const operationId =
+      verb === 'get'
+        ? projectId
+          ? 'getProjectAiContext'
+          : 'getOrgAiContext'
+        : projectId
+          ? 'setProjectAiContext'
+          : 'setOrgAiContext';
+    return CLI_OPERATIONS.find(
+      (operation) => operation.operationId === operationId,
+    );
+  }
+
   return CLI_OPERATIONS.find(
     (operation) =>
       operation.command.length === command.length &&
@@ -186,6 +219,7 @@ export function printGlobalHelp(): void {
   console.log(`amp ${CLI_VERSION} — Amplitude Developer API CLI
 
 Usage:
+  amp auth signup                     Sign up for an Amplitude account
   amp auth login --region <us|eu>      Authenticate and save a profile
   amp auth <status|list|use|token>     Inspect, switch, or print credentials
   amp logout [--profile <name>|--all]  Remove a profile (or all)
@@ -227,6 +261,7 @@ export function authHelpText(): string {
     'Authenticate and manage saved credential profiles.',
     '',
     'Usage:',
+    '  amp auth signup                            Sign up for an Amplitude account',
     '  amp auth login --region <us|eu>             Device flow → save + activate a profile',
     '  amp auth login                              Re-authenticate the active profile',
     '  amp auth pat --with-token --region <us|eu>  Save a supplied PAT (stdin/prompt)',
@@ -243,8 +278,8 @@ export function authHelpText(): string {
     '  TOKEN=$(amp auth token)',
     '',
     'Creating a profile is force-explicit: --region <us|eu> is required;',
-    '--profile <name> is optional — omit it and the CLI targets the',
-    'implicit `default` profile, created on first use.',
+    '--profile <name> is optional — omit it and the CLI targets the active',
+    'profile, or the implicit `default` profile when none is active.',
     'Re-authenticating an existing profile reuses the target recorded on it, so a',
     'bare `amp auth login` refreshes the active profile in place. Login activates',
     'the profile it mints and prints the switch; the active identity never changes',
@@ -326,11 +361,13 @@ function printCatalogCommandHelp(entry: CatalogCommand): void {
     lines.push('', normalizeWhitespace(entry.description));
   }
   lines.push('', 'Usage:');
-  const usageFlags = entry.flags.map((f) =>
-    f.required
-      ? `--${f.aliases[0]} <${f.name}>`
-      : `[--${f.aliases[0]} <${f.name}>]`,
-  );
+  const usageFlags = entry.flags.map((flag) => {
+    const argument =
+      flag.type === 'boolean'
+        ? `--${flag.aliases[0]}`
+        : `--${flag.aliases[0]} <${flag.name}>`;
+    return flag.required ? argument : `[${argument}]`;
+  });
   const requiredUsageFlags = (entry.requiredUsageGlobalFlags ?? []).map(
     (flag) => `--${flag.alias} <${flag.valueName}>`,
   );
@@ -351,10 +388,23 @@ function printCatalogCommandHelp(entry: CatalogCommand): void {
         ? normalizeWhitespace(f.description)
         : '';
       lines.push(`  --${f.aliases[0]}  ${description}`.trimEnd());
+      if (f.items)
+        lines.push(`    Array item schema: ${JSON.stringify(f.items)}`);
+      if (f.schema)
+        lines.push(`    Object schema: ${JSON.stringify(f.schema)}`);
+      if (f.example !== undefined)
+        lines.push(
+          `    Example value: ${typeof f.example === 'string' ? f.example : JSON.stringify(f.example)}`,
+        );
     }
   }
   if (entry.example) {
-    lines.push('', 'Example:', `  ${entry.example}`);
+    const exampleLabel =
+      (entry.additionalExamples?.length ?? 0) > 0 ? 'Examples:' : 'Example:';
+    lines.push('', exampleLabel, `  ${entry.example}`);
+    for (const example of entry.additionalExamples ?? []) {
+      lines.push(`  ${example}`);
+    }
   }
   if (entry.requiredScopes.length > 0) {
     lines.push('', 'Required scopes:', `  ${entry.requiredScopes.join(', ')}`);
@@ -395,11 +445,22 @@ function printGroupHelp(command: string[], rows: GroupHelpRow[]): void {
 }
 
 function operationGroupRows(operations: CliOperation[]): GroupHelpRow[] {
-  return operations.map((operation) => ({
-    command: operation.command,
-    summary: operation.summary ?? '',
-    example: findCatalogCommand(operation.command)?.example,
-  }));
+  const seen = new Set<string>();
+  const rows: GroupHelpRow[] = [];
+  for (const operation of operations) {
+    const key = operation.command.join(' ');
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    const entry = findCatalogCommand(operation.command);
+    rows.push({
+      command: operation.command,
+      summary: entry?.summary ?? operation.summary ?? '',
+      example: entry?.example,
+    });
+  }
+  return rows;
 }
 
 function catalogGroupRows(commands: CatalogCommand[]): GroupHelpRow[] {

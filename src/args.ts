@@ -3,6 +3,8 @@ import { distance } from 'fastest-levenshtein';
 
 import { usageError } from './cli-error';
 import { CLI_OPERATIONS, type CliOperation } from './generated/cli-manifest';
+import { LOGIN_ID_FLAG } from './login-id';
+import { PROJECT_API_KEY_RAW_FLAG } from './project-api-key';
 
 export type FlagValue = boolean | string;
 
@@ -68,6 +70,13 @@ const GLOBAL_OPTIONS = defineGlobalOptions([
   {
     aliases: ['save'],
     valueRequirement: 'optional',
+    onApiCommands: false,
+    onAuthCommands: false,
+    visible: false,
+  },
+  {
+    aliases: [LOGIN_ID_FLAG],
+    valueRequirement: 'required',
     onApiCommands: false,
     onAuthCommands: false,
     visible: false,
@@ -159,6 +168,29 @@ const GLOBAL_OPTIONS = defineGlobalOptions([
   },
 ]);
 
+// Parse bespoke signup inputs without making them global command options.
+const AUTH_SIGNUP_OPTIONS: ParseableOption[] = [
+  { aliases: ['email'], valueRequirement: 'required' },
+  { aliases: ['full-name'], valueRequirement: 'required' },
+  { aliases: ['accept-tos'], valueRequirement: 'optional' },
+  { aliases: ['non-interactive'], valueRequirement: 'optional' },
+];
+
+// `--project` is already declared by the generated operations, so only the
+// flags unique to the hand-written tracking-plan commands are listed here.
+const TRACKING_PLAN_OPTIONS: ParseableOption[] = [
+  { aliases: ['branch-name'], valueRequirement: 'required' },
+  { aliases: ['event'], valueRequirement: 'required' },
+  { aliases: ['events-file'], valueRequirement: 'required' },
+  { aliases: ['file'], valueRequirement: 'required' },
+  { aliases: ['type'], valueRequirement: 'required' },
+  { aliases: ['include-deleted'], valueRequirement: 'optional' },
+  { aliases: ['out'], valueRequirement: 'required' },
+];
+
+const REPEATABLE_REQUIRED_VALUE_ALIASES = new Set(['event']);
+export const REPEATABLE_OPTION_VALUE_DELIMITER = '\u0000';
+
 /** Every alias any global flag answers to. */
 export type GlobalOptionAlias =
   (typeof GLOBAL_OPTIONS)[number]['aliases'][number];
@@ -172,6 +204,14 @@ export type GlobalOptionAlias =
 /** Every flag alias accepted on any command, regardless of the resolved operation. */
 export function globalOptionAliases(): GlobalOptionAlias[] {
   return [...new Set(GLOBAL_OPTIONS.flatMap((option) => option.aliases))];
+}
+
+export function hiddenGlobalOptionAliases(): Set<string> {
+  return new Set(
+    GLOBAL_OPTIONS.filter((option) => !option.visible).flatMap(
+      (option) => option.aliases,
+    ),
+  );
 }
 
 /**
@@ -229,7 +269,12 @@ function defineOption(
 function optionDefinitions(): ParseableOption[] {
   const byAlias = new Map<string, ValueRequirement>();
 
-  for (const option of GLOBAL_OPTIONS) {
+  for (const option of [
+    ...GLOBAL_OPTIONS,
+    ...AUTH_SIGNUP_OPTIONS,
+    ...TRACKING_PLAN_OPTIONS,
+    { aliases: PROJECT_API_KEY_RAW_FLAG.aliases, valueRequirement: 'optional' },
+  ] satisfies ParseableOption[]) {
     for (const alias of option.aliases) {
       byAlias.set(alias, option.valueRequirement);
     }
@@ -385,11 +430,7 @@ function withUnknownOptionSuggestion(
     return message;
   }
 
-  const hiddenAliases = new Set<string>(
-    GLOBAL_OPTIONS.filter((option) => !option.visible).flatMap(
-      (option) => option.aliases,
-    ),
-  );
+  const hiddenAliases = hiddenGlobalOptionAliases();
   const knownAliases = suggestionAliases(commandArgs).filter(
     (alias) => !hiddenAliases.has(alias),
   );
@@ -422,7 +463,47 @@ export function parseArgs(argv: string[]): ParsedArgs {
   }
 
   const command = program.args.filter((arg) => arg !== '--');
+  if (command[0] === 'tracking-plan' && command[1] === 'export') {
+    for (const alias of REPEATABLE_REQUIRED_VALUE_ALIASES) {
+      const values = collectRepeatableRequiredValueOption(
+        normalizedArgv,
+        alias,
+      );
+      if (values.length > 0) {
+        flags[alias] = values.join(REPEATABLE_OPTION_VALUE_DELIMITER);
+      }
+    }
+  }
   return { command, flags };
+}
+
+function collectRepeatableRequiredValueOption(
+  argv: string[],
+  alias: string,
+): string[] {
+  const values: string[] = [];
+  for (let index = 0; index < argv.length; index += 1) {
+    const token = argv[index];
+    if (token === '--') {
+      break;
+    }
+    const prefix = `--${alias}=`;
+    if (token.startsWith(prefix)) {
+      values.push(token.slice(prefix.length));
+      continue;
+    }
+    if (token === `--${alias}`) {
+      const value = argv[index + 1];
+      if (value !== undefined) {
+        if (value.startsWith('--')) {
+          throw usageError(`Expected --${alias} to have a value.`);
+        }
+        values.push(value);
+      }
+      index += 1;
+    }
+  }
+  return values;
 }
 
 export function flagValue(

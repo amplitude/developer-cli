@@ -14,6 +14,89 @@ import {
 import { normalizeWhitespace } from './output';
 
 describe('help', () => {
+  it.each([false, true])(
+    'discovers key retrieval under the project API-key topic (JSON: %s)',
+    (json) => {
+      const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      try {
+        printCommandHelp(['projects', 'api-keys'], { json, isTTY: true });
+        const text = log.mock.calls.map((call) => String(call[0])).join('\n');
+        if (json) {
+          expect(JSON.parse(text)).toMatchObject({
+            command: 'projects api-keys',
+            commands: [
+              {
+                command: 'projects api-keys get',
+                summary: 'Retrieve a project API key',
+                requiredScopes: ['projects:read'],
+              },
+            ],
+          });
+        } else {
+          expect(text).toContain('amp projects api-keys — available commands:');
+          expect(text).toContain('projects api-keys get');
+          expect(text).toContain(
+            'amp projects api-keys get --project <project_id>',
+          );
+        }
+      } finally {
+        log.mockRestore();
+      }
+    },
+  );
+
+  it.each([false, true])(
+    'describes project-key selection (JSON: %s)',
+    (json) => {
+      const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      try {
+        printCommandHelp(['projects', 'api-keys', 'get'], {
+          json,
+          isTTY: true,
+        });
+        const text = log.mock.calls.map((call) => String(call[0])).join('\n');
+        expect(text).toContain('projects api-keys get');
+        expect(text).toContain('primary ingestion API key');
+        expect(text).toContain('projects:read');
+        expect(text).toContain('Cannot be combined with --json');
+        if (json) {
+          expect(JSON.parse(text).flags).toContainEqual(
+            expect.objectContaining({ name: 'project_id', required: false }),
+          );
+          expect(JSON.parse(text).flags).toContainEqual(
+            expect.objectContaining({
+              name: 'raw',
+              type: 'boolean',
+              required: false,
+            }),
+          );
+        } else {
+          expect(text).toContain('[--raw]');
+          expect(text).toContain('[--project <project_id>]');
+        }
+      } finally {
+        log.mockRestore();
+      }
+    },
+  );
+
+  it.each([false, true])(
+    'hides --loginId throughout help (JSON: %s)',
+    (json) => {
+      const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      try {
+        printGlobalHelp();
+        printCommandHelp(['skills'], { json, isTTY: false });
+        printCommandHelp(['skills', 'list'], { json, isTTY: false });
+        printCommandHelp(['skills', 'get'], { json, isTTY: false });
+        expect(log.mock.calls.flat().join('\n')).not.toContain('loginId');
+        expect(JSON.stringify(serializeCatalog())).not.toContain('loginId');
+      } finally {
+        log.mockRestore();
+      }
+    },
+  );
+
   it('discovers both ingestion checks with their canonical usage', () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
     try {
@@ -61,11 +144,11 @@ describe('help', () => {
     expect(surfaces).toContain('charts');
     expect(surfaces.slice(0, 6)).toEqual([
       'context',
+      'ai-context',
       'projects',
       'events',
       'event-properties',
       'user-properties',
-      'flags',
     ]);
   });
 
@@ -179,6 +262,103 @@ describe('help', () => {
     );
   });
 
+  it('resolves org vs project ai-context get from --project', () => {
+    expect(findOperation(['ai-context', 'get'])?.operationId).toBe(
+      'getOrgAiContext',
+    );
+    expect(
+      findOperation(['ai-context', 'get'], { project: '850097' })?.operationId,
+    ).toBe('getProjectAiContext');
+    expect(
+      findOperation(['ai-context', 'get'], { 'project-id': '278892' })
+        ?.operationId,
+    ).toBe('getProjectAiContext');
+    expect(findOperation(['ai-context', 'get', '850097'])).toBeUndefined();
+  });
+
+  it('documents project scope on ai-context get help', () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      printCommandHelp(['ai-context', 'get']);
+      const output = log.mock.calls.map((c) => String(c[0])).join('\n');
+      expect(output).toContain('--project');
+      expect(output).toContain('amp ai-context get --project');
+      expect(output).toMatch(/\[--project/);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it('resolves org vs project ai-context set from --project', () => {
+    expect(
+      findOperation(['ai-context', 'set'], { context: 'x' })?.operationId,
+    ).toBe('setOrgAiContext');
+    expect(
+      findOperation(['ai-context', 'set'], { project: '850097', context: 'x' })
+        ?.operationId,
+    ).toBe('setProjectAiContext');
+    expect(findOperation(['ai-context', 'set', '850097'])).toBeUndefined();
+  });
+
+  it('routes an empty --project to the project operation so it is reported as missing', () => {
+    expect(
+      findOperation(['ai-context', 'set'], { project: '', context: 'x' })
+        ?.operationId,
+    ).toBe('setProjectAiContext');
+    expect(
+      findOperation(['ai-context', 'get'], { 'project-id': '' })?.operationId,
+    ).toBe('getProjectAiContext');
+  });
+
+  it.each([
+    ['get', 'Returns'],
+    ['set', 'Replaces'],
+  ])(
+    'describes ai-context %s for both organizations and projects',
+    (verb, lead) => {
+      const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      try {
+        printCommandHelp(['ai-context', verb], { json: true, isTTY: false });
+        const help = JSON.parse(String(log.mock.calls[0][0])) as {
+          description: string;
+        };
+        expect(help.description).toMatch(
+          new RegExp(
+            `^${lead} .* for the organization, or for a project with --project\\.`,
+          ),
+        );
+      } finally {
+        log.mockRestore();
+      }
+    },
+  );
+
+  it('summarizes ai-context commands for both scopes in prose group help', () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      printCommandHelp(['ai-context']);
+      const output = log.mock.calls.map((c) => String(c[0])).join('\n');
+      expect(output).toContain('Get organization or project AI context');
+      expect(output).toContain('Set organization or project AI context');
+      expect(output).not.toContain('Get organization AI context');
+      expect(output).not.toContain('Set organization AI context');
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it('documents context body on ai-context set help', () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      printCommandHelp(['ai-context', 'set']);
+      const output = log.mock.calls.map((c) => String(c[0])).join('\n');
+      expect(output).toContain('--context');
+      expect(output).toContain('amp ai-context set --project');
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it('finds operations under a command prefix', () => {
     const matches = operationsMatchingPrefix(['flags']);
     expect(matches.length).toBeGreaterThan(1);
@@ -244,18 +424,25 @@ describe('help', () => {
     const curated = groups.filter((group) => group !== 'auth');
     expect(curated).toEqual([
       'context',
+      'ai-context',
       'projects',
       'events',
       'event-properties',
       'user-properties',
+      'tracking-plan',
       'flags',
       'charts',
+      'metrics',
       'heatmaps',
       'zoning',
       'destination-types',
       'destinations',
+      'guides',
+      'surveys',
+      'themes',
       'skills',
       'agent-analytics',
+      'mcp-analytics',
     ]);
     expect(groups.indexOf('auth')).toBeGreaterThan(groups.indexOf('charts'));
   });
@@ -368,9 +555,12 @@ describe('help JSON', () => {
     const out = capture(() =>
       printCommandHelp([], { json: true, isTTY: false }),
     );
-    // Old behavior dumped every flag/enum/description for all ~34 commands (~19KB).
-    // The compact index should stay well under half that.
-    expect(out.length).toBeLessThan(8000);
+    // Old behavior dumped every flag/enum/description for every command
+    // (~19KB). The compact index is one short line per command, so it should
+    // stay well under half that however many commands exist. Tied to the
+    // principle rather than a snapshot: a bump here is only warranted when
+    // commands are added, never to accommodate a per-command size regression.
+    expect(out.length).toBeLessThan(13000);
   });
 
   it('exact command + json → full detail, with flags, and no order', () => {
@@ -402,6 +592,27 @@ describe('help JSON', () => {
       true,
     );
     expect(parsed).not.toHaveProperty('order');
+  });
+
+  it("shows the spec's example value for a body flag in JSON and prose help", () => {
+    const parsed = JSON.parse(
+      capture(() =>
+        printCommandHelp(['surveys', 'create'], { json: true, isTTY: false }),
+      ),
+    );
+    const variants = parsed.flags.find(
+      (f: { name: string }) => f.name === 'variants',
+    );
+    const [step] = variants.example[0].steps;
+    expect(step.content).toContainEqual({
+      type: 'survey_rating',
+      meta: expect.objectContaining({ type: 'nps', options: 10 }),
+    });
+
+    const prose = capture(() => printCommandHelp(['surveys', 'create']));
+    expect(prose).toContain(
+      `    Example value: ${JSON.stringify(variants.example)}`,
+    );
   });
 
   it('describes the required visible endpoint selector in API-key ingestion JSON help', () => {
