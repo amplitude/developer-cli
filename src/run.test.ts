@@ -1283,4 +1283,21 @@ describe('runOperation', () => {
     ).rejects.toThrow('does not support --dry-run');
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [['guides', 'get'], '/v1/projects/187520/guides/42'],
+    [['surveys', 'get'], '/v1/projects/187520/surveys/42'],
+    [['themes', 'get'], '/v1/projects/187520/themes/42'],
+  ])('accepts --id as an alias for %s', async (command, expectedPath) => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { data: { id: '42' } }));
+
+    await runOperation(operation(command), {
+      token: 'amp_test',
+      project: '187520',
+      id: '42',
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0][0])).toContain(expectedPath);
+  });
 });

@@ -29,8 +29,13 @@ describe('write discovery', () => {
       (op) => op.command.join(' ') === 'agent-analytics evaluators create',
     )!;
     const tags = [
-      { id: 'true', label: 'True', description: 'Helpful' },
-      { id: 'false', label: 'False', description: 'Not helpful' },
+      {
+        id: 'true',
+        label: 'True',
+        description: 'Helpful',
+        examples: ['Answers the question'],
+      },
+      { id: 'false', label: 'False', description: 'Not helpful', examples: [] },
     ];
     const request = buildRequest(operation, {
       project_id: '12345',
@@ -62,6 +67,7 @@ describe('write discovery', () => {
           id: { type: 'string' },
           label: { type: 'string' },
           description: { type: 'string' },
+          examples: { type: 'array', items: { type: 'string' } },
         },
       });
       expect(tags.description).toContain('JSON array');
