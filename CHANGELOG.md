@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.9.0](https://github.com/amplitude/developer-cli/compare/developer-cli-v0.8.0...developer-cli-v0.9.0) (2026-12-15)
+
+
+### Features
+
+* Use `YYYY-MM-DD` with `--created-after` and `--created-before` in `amp guides list` and `amp surveys list`, and with `--started-after` and `--started-before` in `amp mcp-analytics episodes list`. Date-only bounds use the start or end of the day in UTC. ([860a60e](https://github.com/amplitude/developer-cli/commit/860a60e755406d439b3bf5b2f94295b8f8e6d7ca))
+* Pass variant and step IDs as integers or strings in `amp guides create`, `amp guides update`, `amp surveys create`, and `amp surveys update`. ([860a60e](https://github.com/amplitude/developer-cli/commit/860a60e755406d439b3bf5b2f94295b8f8e6d7ca))
+* Add example phrases or situations to evaluator tags with the `examples` field in `amp agent-analytics evaluators create` and `amp agent-analytics evaluators update`. ([860a60e](https://github.com/amplitude/developer-cli/commit/860a60e755406d439b3bf5b2f94295b8f8e6d7ca))
+* Use `--id` in place of `--guide-id` or `--survey-id` with the respective `amp guides` and `amp surveys` `get`, `update`, and `archive` commands, or in place of `--theme-id` with `amp themes get` and `amp themes update`. ([860a60e](https://github.com/amplitude/developer-cli/commit/860a60e755406d439b3bf5b2f94295b8f8e6d7ca))
+
 ## [0.8.0](https://github.com/amplitude/developer-cli/compare/developer-cli-v0.7.0...developer-cli-v0.8.0) (2026-11-20)
 
 
