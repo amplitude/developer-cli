@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.9.0](https://github.com/amplitude/developer-cli/compare/developer-cli-v0.8.0...developer-cli-v0.9.0) (2026-12-15)
+
+
+### Features
+
+* accept calendar dates (`YYYY-MM-DD`) in timestamp filters ([860a60e](https://github.com/amplitude/developer-cli/commit/860a60e755406d439b3bf5b2f94295b8f8e6d7ca))
+* accept numeric IDs, stored as strings ([860a60e](https://github.com/amplitude/developer-cli/commit/860a60e755406d439b3bf5b2f94295b8f8e6d7ca))
+* **agent-analytics:** add `examples` to evaluator tags ([860a60e](https://github.com/amplitude/developer-cli/commit/860a60e755406d439b3bf5b2f94295b8f8e6d7ca))
+* **guides,surveys,themes:** accept `--id` as an alias for the resource ID flag ([860a60e](https://github.com/amplitude/developer-cli/commit/860a60e755406d439b3bf5b2f94295b8f8e6d7ca))
+
 ## [0.8.0](https://github.com/amplitude/developer-cli/compare/developer-cli-v0.7.0...developer-cli-v0.8.0) (2026-11-20)
 
 
