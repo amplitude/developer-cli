@@ -3,10 +3,44 @@
 CLI and developer artifacts for the [Amplitude Developer API](https://developer-api.amplitude.com).
 
 `amp` manages Amplitude first-class platform primitives (projects, taxonomy, and
-feature flags) via the Developer API. Related CLIs:
+feature flags) via the Developer API.
+
+## Coding agent setup
+
+For general setup, ask your coding agent to run this from your app's repository,
+using your project's region (`us` or `eu`):
+
+```text
+amp skills get integrating-amplitude --region <us|eu>
+```
+
+If `amp` isn't installed, use `npx @amplitude/developer-cli` in place of `amp`.
+
+Read the complete skill through the final `<!-- END integrating-amplitude -->`
+line before following it. Fetching skills and drafting a tracking plan don't
+require sign-in or a project API key.
+
+To start with a specific task, paste the matching prompt into your coding agent:
+
+**Track your first event**
+
+```text
+Track one real Amplitude event in this app and check whether the project is receiving data.
+
+Install `@amplitude/developer-cli` from npm if needed. Run `amp skills get first-event --region <us|eu>` using my project's region (ask if unknown). Read the complete skill and follow it.
+```
+
+**Plan and implement product events**
+
+```text
+Instrument product events in this app with Amplitude. Get my approval on the tracking plan before changing code or sending events.
+
+Install `@amplitude/developer-cli` from npm if needed. Run `amp skills get instrumenting-events --region <us|eu>` using my project's region (ask if unknown). Read the complete skill and follow it.
+```
+
+## Related CLI
 
 - `ampli` — instrumentation and typed SDK codegen
-- `amplitude-wizard` — onboarding and setup
 
 ## Design tenets
 
@@ -207,3 +241,11 @@ pnpm smoke
 ```
 
 See [docs/cli.md](./docs/cli.md) for the full smoke checklist and PAT scope notes.
+
+## Terms and Conditions
+
+By using the Developer CLI, you agree to the [Terms of Service](https://amplitude.com/terms)
+and acknowledge that the [Amplitude Privacy Policy](https://amplitude.com/privacy),
+[Google Privacy Policy](https://policies.google.com/privacy), and
+[Google Terms of Service](https://policies.google.com/terms) apply. You also want to
+receive emails with product tips, updates and offers, unless you opt out.

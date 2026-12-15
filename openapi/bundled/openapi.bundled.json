@@ -154,7 +154,7 @@
             "$ref": "#/components/responses/Problem"
           },
           "403": {
-            "$ref": "#/components/responses/Problem"
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/Problem"
@@ -214,7 +214,7 @@
             "$ref": "#/components/responses/Problem"
           },
           "403": {
-            "$ref": "#/components/responses/Problem"
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/Problem"
@@ -292,7 +292,7 @@
             "$ref": "#/components/responses/Problem"
           },
           "403": {
-            "$ref": "#/components/responses/Problem"
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/Problem"
@@ -369,7 +369,7 @@
             "$ref": "#/components/responses/Problem"
           },
           "403": {
-            "$ref": "#/components/responses/Problem"
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/Problem"
@@ -435,7 +435,7 @@
             "$ref": "#/components/responses/Problem"
           },
           "403": {
-            "$ref": "#/components/responses/Problem"
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/Problem"
@@ -492,7 +492,7 @@
             "$ref": "#/components/responses/Problem"
           },
           "403": {
-            "$ref": "#/components/responses/Problem"
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/Problem"
@@ -586,7 +586,7 @@
             "$ref": "#/components/responses/Problem"
           },
           "403": {
-            "$ref": "#/components/responses/Problem"
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/Problem"
@@ -677,7 +677,7 @@
             "$ref": "#/components/responses/Problem"
           },
           "403": {
-            "$ref": "#/components/responses/Problem"
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/Problem"
@@ -751,7 +751,7 @@
             "$ref": "#/components/responses/Problem"
           },
           "403": {
-            "$ref": "#/components/responses/Problem"
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/Problem"
@@ -858,7 +858,7 @@
             "$ref": "#/components/responses/Problem"
           },
           "403": {
-            "$ref": "#/components/responses/Problem"
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/Problem"
@@ -914,7 +914,7 @@
             "$ref": "#/components/responses/Problem"
           },
           "403": {
-            "$ref": "#/components/responses/Problem"
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/Problem"
@@ -1162,20 +1162,36 @@
             "name": "started_after",
             "in": "query",
             "required": false,
-            "description": "Include episodes that started at or after this RFC 3339 timestamp.",
+            "description": "Include episodes that started at or after this timestamp. Accepts an RFC 3339 datetime with offset (e.g. `2026-11-01T00:00:00Z`) or a calendar date (`YYYY-MM-DD`, interpreted as `00:00:00.000Z`).",
             "schema": {
-              "type": "string",
-              "format": "date-time"
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "string",
+                  "format": "date"
+                }
+              ]
             }
           },
           {
             "name": "started_before",
             "in": "query",
             "required": false,
-            "description": "Include episodes that started before this RFC 3339 timestamp.",
+            "description": "Include episodes that started before this timestamp. Accepts an RFC 3339 datetime with offset (e.g. `2026-11-30T23:59:59Z`) or a calendar date (`YYYY-MM-DD`, interpreted as `23:59:59.999Z`).",
             "schema": {
-              "type": "string",
-              "format": "date-time"
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "string",
+                  "format": "date"
+                }
+              ]
             }
           },
           {
@@ -1430,7 +1446,7 @@
         "tags": ["Auth"],
         "operationId": "deviceAuthorization",
         "summary": "Start a device authorization request",
-        "description": "RFC 8628 device authorization endpoint. Initiates the device flow and returns a device_code, user_code, and verification URIs for the user to approve out of band, then poll the token endpoint. When `offline_access` is requested, `openid` is also required.\n",
+        "description": "RFC 8628 device authorization endpoint. Initiates the device flow and returns a device_code, user_code, and verification URIs for the user to approve out of band, then poll the token endpoint.\n",
         "x-required-scopes": [],
         "security": [],
         "requestBody": {
@@ -5591,18 +5607,36 @@
             "name": "created_after",
             "in": "query",
             "required": false,
+            "description": "Filter to guides created at or after this timestamp. Accepts an RFC 3339 datetime with offset (e.g. `2026-11-01T00:00:00Z`) or a calendar date (`YYYY-MM-DD`, interpreted as `00:00:00.000Z`).",
             "schema": {
-              "type": "string",
-              "format": "date-time"
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "string",
+                  "format": "date"
+                }
+              ]
             }
           },
           {
             "name": "created_before",
             "in": "query",
             "required": false,
+            "description": "Filter to guides created at or before this timestamp. Accepts an RFC 3339 datetime with offset (e.g. `2026-11-30T23:59:59Z`) or a calendar date (`YYYY-MM-DD`, interpreted as `23:59:59.999Z`).",
             "schema": {
-              "type": "string",
-              "format": "date-time"
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "string",
+                  "format": "date"
+                }
+              ]
             }
           },
           {
@@ -5826,7 +5860,7 @@
         "tags": ["Guides"],
         "operationId": "updateGuide",
         "summary": "Update guide",
-        "description": "Updates metadata, targeting, and content variants. For published guides,\nchanges apply to a draft until publish in the UI. `latest_version` is\nrequired and must match the current draft, otherwise the update returns\n`409`. The check runs before the write rather than atomically with it, so it\nreduces but does not fully prevent lost updates from concurrent writers.\nPublish, schedule, and test instrumentation are not\navailable via API in v1. Status fields on the response are derived read-only.\nWhen `variants` is sent, it must list every existing variant by `id` with\nits unchanged `variant` key; steps within a variant can be added, edited,\nreordered, or removed. `tags` is not writable in v1 and returns `400`.\n\nTo add, change, or clear translations, send\n`variants: [{\"id\": \"<variant id>\", \"translations\": {...}}]`. Entries\nthat carry only `id` and `translations` may name a subset of the variants\nand need no `variant` key. `translations` maps locale to translation key to\ntext. Take the keys and their default-locale text from\n`translation_status.sources` on a `GET` with\n`include_translations=true&include_unpublished_changes=true`. Translations\nmerge into what is stored: keys you leave out keep their text, `null`\nclears a key, and `null` for a locale clears every key in it. Only steps\nand blocks that already exist can be translated, so add new content\nfirst, then translate it in a later request. The default locale is edited\nthrough the guide content, not `translations`. When the request sends\ntranslations, the response includes `localization`, `translations`, and\n`translation_status`. Translations return `400` when localization is\ndisabled in the project settings or the locale isn't one of the\nproject's locales.\n",
+        "description": "Updates metadata, targeting, and content variants. For published guides,\nchanges apply to a draft until publish in the UI. `latest_version` is\nrequired and must match the current draft, otherwise the update returns\n`409`. The check runs before the write rather than atomically with it, so it\nreduces but does not fully prevent lost updates from concurrent writers.\nPublish and schedule are not available via API in v1. Status fields on the\nresponse are derived read-only.\n\nTo test an unpublished guide on your site, send\n`flag_config: {\"test_instrumentation\": true, \"testers\": [{\"variant_key\": \"<variant>\", \"values\": [\"<user or device id>\"]}]}`.\nTest mode then shows the guide only to those testers. Send\n`{\"test_instrumentation\": false}` to turn it off. `status` reads `testing`\nwhile test mode is on.\nWhen `variants` is sent, it must list every existing variant by `id` with\nits unchanged `variant` key; steps within a variant can be added, edited,\nreordered, or removed. `tags` is not writable in v1 and returns `400`.\n\nTo add, change, or clear translations, send\n`variants: [{\"id\": \"<variant id>\", \"translations\": {...}}]`. Entries\nthat carry only `id` and `translations` may name a subset of the variants\nand need no `variant` key. `translations` maps locale to translation key to\ntext. Take the keys and their default-locale text from\n`translation_status.sources` on a `GET` with\n`include_translations=true&include_unpublished_changes=true`. Translations\nmerge into what is stored: keys you leave out keep their text, `null`\nclears a key, and `null` for a locale clears every key in it. Only steps\nand blocks that already exist can be translated, so add new content\nfirst, then translate it in a later request. The default locale is edited\nthrough the guide content, not `translations`. When the request sends\ntranslations, the response includes `localization`, `translations`, and\n`translation_status`. Translations return `400` when localization is\ndisabled in the project settings or the locale isn't one of the\nproject's locales.\n\nSet `theme_id` to apply a theme.\n",
         "x-required-scopes": ["guides:write"],
         "parameters": [
           {
@@ -5883,7 +5917,8 @@
                     "type": "boolean"
                   },
                   "snoozable": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "description": "Not supported on mobile platforms."
                   },
                   "snoozable_on_all_steps": {
                     "type": "boolean"
@@ -5908,6 +5943,11 @@
                     "enum": ["numeric", "verbose"],
                     "description": "`numeric` shows \"1/3\"; `verbose` shows \"Step 1 of 3\"."
                   },
+                  "theme_id": {
+                    "type": ["string", "null"],
+                    "pattern": "^[0-9]+$",
+                    "description": "Theme to apply, from themes list (set on update only). It must\nbe a guides and surveys theme for the same platform, and not\nanother guide or survey's custom styling. `null` uses the\nplatform's default theme. Replacing custom styling discards it.\nReturns `403 operation_not_enabled` when theme writes aren't\nenabled for the project.\n"
+                  },
                   "tags": {
                     "type": "array",
                     "items": {
@@ -5919,6 +5959,9 @@
                     "items": {
                       "$ref": "#/components/schemas/GuideSurveyVariantUpdateInput"
                     }
+                  },
+                  "flag_config": {
+                    "$ref": "#/components/schemas/GuideSurveyFlagConfigInput"
                   },
                   "latest_version": {
                     "type": "integer",
@@ -6042,18 +6085,36 @@
             "name": "created_after",
             "in": "query",
             "required": false,
+            "description": "Filter to surveys created at or after this timestamp. Accepts an RFC 3339 datetime with offset (e.g. `2026-11-01T00:00:00Z`) or a calendar date (`YYYY-MM-DD`, interpreted as `00:00:00.000Z`).",
             "schema": {
-              "type": "string",
-              "format": "date-time"
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "string",
+                  "format": "date"
+                }
+              ]
             }
           },
           {
             "name": "created_before",
             "in": "query",
             "required": false,
+            "description": "Filter to surveys created at or before this timestamp. Accepts an RFC 3339 datetime with offset (e.g. `2026-11-30T23:59:59Z`) or a calendar date (`YYYY-MM-DD`, interpreted as `23:59:59.999Z`).",
             "schema": {
-              "type": "string",
-              "format": "date-time"
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "string",
+                  "format": "date"
+                }
+              ]
             }
           },
           {
@@ -6254,6 +6315,7 @@
         "tags": ["Surveys"],
         "operationId": "getSurvey",
         "summary": "Get survey",
+        "description": "Returns the survey configuration, questions, variants, and `key` (not user\nresponses). User submissions are tracked as `[Guides-Surveys] Survey Submitted`\nevents in the project and can be queried via Analytics or AmpSQL by filtering\non `[Guides-Surveys] Key`.\n",
         "x-required-scopes": ["surveys:read"],
         "parameters": [
           {
@@ -6315,7 +6377,7 @@
         "tags": ["Surveys"],
         "operationId": "updateSurvey",
         "summary": "Update survey",
-        "description": "Updates metadata, targeting, and content variants. For published surveys,\nchanges apply to a draft until publish in the UI. `latest_version` is\nrequired and must match the current draft, otherwise the update returns\n`409`. The check runs before the write rather than atomically with it, so it\nreduces but does not fully prevent lost updates from concurrent writers.\nPublish, schedule, and test instrumentation are not\navailable via API in v1. Status fields on the response are derived read-only.\nWhen `variants` is sent, it must list every existing variant by `id` with\nits unchanged `variant` key; steps within a variant can be added, edited,\nreordered, or removed. `tags` is not writable in v1 and returns `400`.\n\nTo add, change, or clear translations, send\n`variants: [{\"id\": \"<variant id>\", \"translations\": {...}}]`. Entries\nthat carry only `id` and `translations` may name a subset of the variants\nand need no `variant` key. `translations` maps locale to translation key to\ntext. Take the keys and their default-locale text from\n`translation_status.sources` on a `GET` with\n`include_translations=true&include_unpublished_changes=true`. Translations\nmerge into what is stored: keys you leave out keep their text, `null`\nclears a key, and `null` for a locale clears every key in it. Only steps\nand blocks that already exist can be translated, so add new content\nfirst, then translate it in a later request. The default locale is edited\nthrough the survey content, not `translations`. When the request sends\ntranslations, the response includes `localization`, `translations`, and\n`translation_status`. Translations return `400` when localization is\ndisabled in the project settings or the locale isn't one of the\nproject's locales.\n",
+        "description": "Updates metadata, targeting, and content variants. For published surveys,\nchanges apply to a draft until publish in the UI. `latest_version` is\nrequired and must match the current draft, otherwise the update returns\n`409`. The check runs before the write rather than atomically with it, so it\nreduces but does not fully prevent lost updates from concurrent writers.\nPublish and schedule are not available via API in v1. Status fields on the\nresponse are derived read-only.\n\nTo test an unpublished survey on your site, send\n`flag_config: {\"test_instrumentation\": true, \"testers\": [{\"variant_key\": \"<variant>\", \"values\": [\"<user or device id>\"]}]}`.\nTest mode then shows the survey only to those testers. Send\n`{\"test_instrumentation\": false}` to turn it off. `status` reads `testing`\nwhile test mode is on.\nWhen `variants` is sent, it must list every existing variant by `id` with\nits unchanged `variant` key; steps within a variant can be added, edited,\nreordered, or removed. `tags` is not writable in v1 and returns `400`.\n\nTo add, change, or clear translations, send\n`variants: [{\"id\": \"<variant id>\", \"translations\": {...}}]`. Entries\nthat carry only `id` and `translations` may name a subset of the variants\nand need no `variant` key. `translations` maps locale to translation key to\ntext. Take the keys and their default-locale text from\n`translation_status.sources` on a `GET` with\n`include_translations=true&include_unpublished_changes=true`. Translations\nmerge into what is stored: keys you leave out keep their text, `null`\nclears a key, and `null` for a locale clears every key in it. Only steps\nand blocks that already exist can be translated, so add new content\nfirst, then translate it in a later request. The default locale is edited\nthrough the survey content, not `translations`. When the request sends\ntranslations, the response includes `localization`, `translations`, and\n`translation_status`. Translations return `400` when localization is\ndisabled in the project settings or the locale isn't one of the\nproject's locales.\n\nSet `theme_id` to apply a theme.\n",
         "x-required-scopes": ["surveys:write"],
         "parameters": [
           {
@@ -6372,7 +6434,8 @@
                     "type": "boolean"
                   },
                   "snoozable": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "description": "Not supported on mobile platforms."
                   },
                   "snoozable_on_all_steps": {
                     "type": "boolean"
@@ -6397,6 +6460,11 @@
                     "enum": ["numeric", "verbose"],
                     "description": "`numeric` shows \"1/3\"; `verbose` shows \"Step 1 of 3\"."
                   },
+                  "theme_id": {
+                    "type": ["string", "null"],
+                    "pattern": "^[0-9]+$",
+                    "description": "Theme to apply, from themes list (set on update only). It must\nbe a guides and surveys theme for the same platform, and not\nanother guide or survey's custom styling. `null` uses the\nplatform's default theme. Replacing custom styling discards it.\nReturns `403 operation_not_enabled` when theme writes aren't\nenabled for the project.\n"
+                  },
                   "tags": {
                     "type": "array",
                     "items": {
@@ -6408,6 +6476,9 @@
                     "items": {
                       "$ref": "#/components/schemas/GuideSurveyVariantUpdateInput"
                     }
+                  },
+                  "flag_config": {
+                    "$ref": "#/components/schemas/GuideSurveyFlagConfigInput"
                   },
                   "latest_version": {
                     "type": "integer",
@@ -6523,18 +6594,36 @@
             "name": "release_start_after",
             "in": "query",
             "required": false,
+            "description": "Filter to releases starting at or after this timestamp. Accepts an RFC 3339 datetime with offset (e.g. `2026-11-01T00:00:00Z`) or a calendar date (`YYYY-MM-DD`, interpreted as `00:00:00.000Z`).",
             "schema": {
-              "type": "string",
-              "format": "date-time"
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "string",
+                  "format": "date"
+                }
+              ]
             }
           },
           {
             "name": "release_start_before",
             "in": "query",
             "required": false,
+            "description": "Filter to releases starting at or before this timestamp. Accepts an RFC 3339 datetime with offset (e.g. `2026-11-30T23:59:59Z`) or a calendar date (`YYYY-MM-DD`, interpreted as `23:59:59.999Z`).",
             "schema": {
-              "type": "string",
-              "format": "date-time"
+              "oneOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "string",
+                  "format": "date"
+                }
+              ]
             }
           },
           {
@@ -6586,6 +6675,67 @@
             "$ref": "#/components/responses/Problem"
           }
         }
+      },
+      "post": {
+        "tags": ["Analytics"],
+        "operationId": "createRelease",
+        "summary": "Create release",
+        "description": "Creates a manual product release marker for the project.\n\nReturns `409` with `error_code: duplicate_release` when another active\nrelease has the same version and platforms in the project.\n",
+        "x-required-scopes": ["analytics:write"],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ProjectId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Release created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Release"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationProblem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitProblem"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
       }
     },
     "/v1/projects/{project_id}/releases/{release_id}": {
@@ -6618,6 +6768,102 @@
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitProblem"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "patch": {
+        "tags": ["Analytics"],
+        "operationId": "updateRelease",
+        "summary": "Update release",
+        "description": "Partially updates a release. Omitted fields are preserved; explicit null\nclears nullable fields. Missing or deleted releases return `404`.\n\nReturns `409` with `error_code: duplicate_release` when the update would\nduplicate another release.\n",
+        "x-required-scopes": ["analytics:write"],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Release updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Release"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationProblem"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationProblem"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimitProblem"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Analytics"],
+        "operationId": "deleteRelease",
+        "summary": "Delete release",
+        "description": "Soft-deletes a release. Already-deleted or unknown ids return `404`.\n",
+        "x-required-scopes": ["analytics:write"],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Release deleted."
           },
           "401": {
             "$ref": "#/components/responses/Problem"
@@ -7905,6 +8151,16 @@
           }
         }
       },
+      "Forbidden": {
+        "description": "The token lacks the required scope, the caller lacks permission for the\nrequested operation, or the requested project is a Data View. Agent Analytics\nis not supported for Data View projects, including views without filters.\nUse a source project. Data View rejection uses `error_code: forbidden`\nand `retryable: false` after authentication and project authorization.\n",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
       "RateLimitProblem": {
         "description": "Request rate limit exceeded.",
         "content": {
@@ -7976,7 +8232,7 @@
         }
       },
       "HeatmapForbiddenProblem": {
-        "description": "The caller cannot use this operation. `operation_not_enabled` means the\noperation is not enabled for the caller's organization;\n`insufficient_scope` means the token lacks `analytics:read`; `forbidden`\nmeans the caller lacks permission to view heatmaps in the project;\n`data_access_restricted` means data access controls exclude the requested\ndata.\n",
+        "description": "The caller cannot use this operation. `operation_not_enabled` means the\noperation is not enabled for the caller's organization;\n`insufficient_scope` means the token lacks `analytics:read`; `forbidden`\nmeans the caller lacks permission to view heatmaps in the project or the\nproject is a Data View, including an unrestricted Data View;\n`data_access_restricted` means data access controls exclude the requested\ndata.\n",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -8012,6 +8268,17 @@
                   "title": "Forbidden",
                   "status": 403,
                   "detail": "You do not have permission to view heatmaps in this project.",
+                  "error_code": "forbidden",
+                  "retryable": false
+                }
+              },
+              "dataViewUnsupported": {
+                "summary": "Data View project unsupported",
+                "value": {
+                  "type": "https://developer-api.amplitude.com/problems/forbidden",
+                  "title": "Forbidden",
+                  "status": 403,
+                  "detail": "Heatmap and zoning queries are not supported for Data View projects. Use a source project.",
                   "error_code": "forbidden",
                   "retryable": false
                 }
@@ -8068,7 +8335,7 @@
         }
       },
       "ZoningForbiddenProblem": {
-        "description": "The caller cannot use this operation. `operation_not_enabled` means the\noperation is not enabled for the caller's organization;\n`insufficient_scope` means the token lacks `analytics:read`; `forbidden`\nmeans the caller lacks access to the project; `data_access_restricted`\nmeans data access controls exclude the requested data.\n",
+        "description": "The caller cannot use this operation. `operation_not_enabled` means the\noperation is not enabled for the caller's organization;\n`insufficient_scope` means the token lacks `analytics:read`; `forbidden`\nmeans the caller lacks access to the project or the project is a Data View,\nincluding an unrestricted Data View; `data_access_restricted`\nmeans data access controls exclude the requested data.\n",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -8104,6 +8371,17 @@
                   "title": "Forbidden",
                   "status": 403,
                   "detail": "You do not have permission to view zoning in this project.",
+                  "error_code": "forbidden",
+                  "retryable": false
+                }
+              },
+              "dataViewUnsupported": {
+                "summary": "Data View project unsupported",
+                "value": {
+                  "type": "https://developer-api.amplitude.com/problems/forbidden",
+                  "title": "Forbidden",
+                  "status": 403,
+                  "detail": "Heatmap and zoning queries are not supported for Data View projects. Use a source project.",
                   "error_code": "forbidden",
                   "retryable": false
                 }
@@ -9523,6 +9801,85 @@
         },
         "additionalProperties": false
       },
+      "ReleaseCreate": {
+        "type": "object",
+        "required": ["title", "release_start"],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "description": {
+            "type": ["string", "null"],
+            "maxLength": 4000
+          },
+          "version": {
+            "type": ["string", "null"],
+            "maxLength": 128
+          },
+          "release_start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "release_end": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "platforms": {
+            "type": ["array", "null"],
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          "chart_visibility": {
+            "type": "boolean",
+            "default": true,
+            "description": "When true, show the release marker on charts. Defaults to true when omitted.\n"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReleaseUpdate": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "description": {
+            "type": ["string", "null"],
+            "maxLength": 4000
+          },
+          "version": {
+            "type": ["string", "null"],
+            "maxLength": 128
+          },
+          "release_start": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "release_end": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "platforms": {
+            "type": ["array", "null"],
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          "chart_visibility": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
       "Theme": {
         "allOf": [
           {
@@ -10009,7 +10366,7 @@
         "properties": {
           "scope": {
             "type": "string",
-            "description": "Space-delimited OAuth scopes to request. When `offline_access` is requested, `openid` is also required.\n"
+            "description": "Space-delimited OAuth scopes to request.\n"
           }
         }
       },
@@ -10060,7 +10417,7 @@
           "scope": {
             "type": "string",
             "minLength": 1,
-            "description": "Space-delimited OAuth scopes to request."
+            "description": "Space-delimited OAuth scopes to request. Granted scopes may be a subset of those requested.\n"
           },
           "terms_acceptance": {
             "type": "object",
@@ -10393,6 +10750,13 @@
           },
           "description": {
             "type": "string"
+          },
+          "examples": {
+            "type": "array",
+            "description": "Example phrases or situations for this tag. A supplied array replaces\nthe examples; an empty array clears them. On update, omitting this\nfield preserves examples for the same tag id. New tags default to an\nempty array. Create and update responses include the saved examples.\n",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -12565,7 +12929,7 @@
             "$ref": "#/components/schemas/GuideSurveyChecklistFormFactor"
           }
         ],
-        "description": "Step layout. `type` selects it. Every form factor also accepts\n`zIndexOverride` (number or null) and `textAnimation` (`typewriter`).\nModal, popover, pin, tooltip, and card accept the step layout keys\n`layout`, `mediaPosition`, `contentAlignment`, `titleAlignment`, and\n`footerLayout`; banner and checklist accept a narrower set. Tooltips and cards can't be snoozed.\n"
+        "description": "Step layout. `type` selects it. Every form factor also accepts\n`zIndexOverride` (number or null) and `textAnimation` (`typewriter`).\nModal, popover, pin, tooltip, and card accept the step layout keys\n`layout`, `mediaPosition`, `contentAlignment`, `titleAlignment`, and\n`footerLayout`; banner and checklist accept a narrower set. Tooltips and cards can't be snoozed.\n\nOn mobile platforms (`ios`, `android`, `react-native`, `flutter`):\n`footerLayout` must be `stacked`; modals are always centered, so omit\n`position` or send `center`; card `position` can't be `prepend` or\n`append`; banners can't be `sticky` or use `placement: overlay`; tooltips\nneed `showOn: click`; and `anchorSelector`, `zIndexOverride`, and the pin\nkeys `openOnHover`, `advanceTrigger`, and `disableAutoAdvanceOnClick`\naren't supported.\n"
       },
       "GuideSurveyMarkdownBlock": {
         "type": "object",
@@ -12914,7 +13278,7 @@
               "type": {
                 "type": "string",
                 "enum": ["stars", "numbers", "emojis", "nps"],
-                "description": "`nps` is a 0–10 scale and takes `options: 10`."
+                "description": "`nps` is a 0–10 scale and takes `options: 10`; `11` is accepted and stored as `10`."
               },
               "options": {
                 "type": "integer",
@@ -13204,7 +13568,8 @@
         "description": "Step payload on create/update. `id` is optional — omit for new steps; include\nwhen updating an existing step row. A negative `id` is a step added to a\npublished guide or survey's draft that has not been published yet.\n",
         "properties": {
           "id": {
-            "type": "string"
+            "type": ["string", "integer"],
+            "description": "Numeric ids are accepted and stored as strings."
           },
           "title": {
             "type": "string",
@@ -13233,7 +13598,8 @@
         "required": ["variant"],
         "properties": {
           "id": {
-            "type": "string"
+            "type": ["string", "integer"],
+            "description": "Numeric ids are accepted and stored as strings."
           },
           "variant": {
             "$ref": "#/components/schemas/GuideSurveyVariantKey"
@@ -13713,6 +14079,30 @@
           }
         }
       },
+      "GuideSurveyFlagConfig": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/FeatureFlag"
+          },
+          {
+            "type": "object",
+            "required": ["test_instrumentation"],
+            "properties": {
+              "test_instrumentation": {
+                "type": "boolean",
+                "description": "Whether test mode is on. While the guide or survey is unpublished,\ntest mode shows it only to its `testers`, ignoring targeting and\nrollout. A published guide or survey always shows to its testers.\n"
+              },
+              "testers": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Tester"
+                },
+                "description": "User and device IDs that always see the given variant. Cohort\ntesters are set in Amplitude and aren't listed.\n"
+              }
+            }
+          }
+        ]
+      },
       "GuideSurveyLocalization": {
         "type": "object",
         "readOnly": true,
@@ -13779,8 +14169,7 @@
           "theme_id": {
             "type": ["string", "null"],
             "pattern": "^[0-9]+$",
-            "readOnly": true,
-            "description": "Theme applied to this guide or survey. `null` means the project's\ndefault theme for the platform. Fetch it with the Themes API.\n"
+            "description": "Theme applied to this guide or survey. `null` means the project's\ndefault theme for the platform. Fetch it with the Themes API; set\n`theme_id` on update only (not on create).\n"
           },
           "variants": {
             "type": "array",
@@ -13798,14 +14187,14 @@
           "flag_config": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/FeatureFlag"
+                "$ref": "#/components/schemas/GuideSurveyFlagConfig"
               },
               {
                 "type": "null"
               }
             ],
             "readOnly": true,
-            "description": "The Experiment feature flag that delivers this nudge, in the same\nshape as the Feature Flags API. Includes audience targeting\n(`target_segments`) and rollout. With\n`include_unpublished_changes=true`, draft rollout and targeting\nsettings are applied over the live flag.\n"
+            "description": "The Experiment feature flag that delivers this nudge, in the same\nshape as the Feature Flags API, plus `test_instrumentation`. Includes\naudience targeting (`target_segments`), rollout, and test users\n(`testers`). With `include_unpublished_changes=true`, draft rollout\nand targeting settings are applied over the live flag. Set test mode\nwith `flag_config` on update.\n"
           },
           "localization": {
             "$ref": "#/components/schemas/GuideSurveyLocalization"
@@ -13848,7 +14237,8 @@
         "description": "Variant payload on update. `id` names an existing variant. `variant` may be\nomitted; when sent it must equal the stored key. An entry that carries only\n`id` and `translations` is translation-only: a list made of\ntranslation-only entries may name a subset of the variants. Any other\nfield on any entry makes it a content update, which must list every\nvariant.\n",
         "properties": {
           "id": {
-            "type": "string"
+            "type": ["string", "integer"],
+            "description": "Numeric ids are accepted and stored as strings."
           },
           "variant": {
             "$ref": "#/components/schemas/GuideSurveyVariantKey"
@@ -13882,6 +14272,42 @@
           }
         },
         "additionalProperties": false
+      },
+      "GuideSurveyFlagConfigInput": {
+        "type": "object",
+        "minProperties": 1,
+        "additionalProperties": false,
+        "description": "Test mode settings, the same ones as the Testing section in Amplitude.\nAccepted only while the guide or survey is unpublished and has no\nschedule, and not for experiments. Returns `400` otherwise. Requires\npermission to edit published guides or surveys. Send one or both fields.\n",
+        "properties": {
+          "test_instrumentation": {
+            "type": "boolean",
+            "description": "Turns test mode on or off. With test mode on, the unpublished guide or\nsurvey shows only to its testers.\n"
+          },
+          "testers": {
+            "type": "array",
+            "description": "User and device IDs per variant key. Replaces every variant's user\nand device testers: variants left out get none. Cohort testers are\nkept. Take variant keys from `variants[].variant`.\n",
+            "items": {
+              "type": "object",
+              "required": ["variant_key", "values"],
+              "additionalProperties": false,
+              "properties": {
+                "variant_key": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "values": {
+                  "type": "array",
+                  "maxItems": 2000,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "User IDs or device IDs. At most 2000 per variant."
+                }
+              }
+            }
+          }
+        }
       },
       "ThemeVariablesPatch": {
         "type": ["object", "null"],

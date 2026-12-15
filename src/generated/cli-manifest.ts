@@ -432,6 +432,14 @@ export const CLI_OPERATIONS = [
             description: {
               type: 'string',
             },
+            examples: {
+              type: 'array',
+              description:
+                'Example phrases or situations for this tag. A supplied array replaces\nthe examples; an empty array clears them. On update, omitting this\nfield preserves examples for the same tag id. New tags default to an\nempty array. Create and update responses include the saved examples.\n',
+              items: {
+                type: 'string',
+              },
+            },
           },
         },
       },
@@ -519,6 +527,14 @@ export const CLI_OPERATIONS = [
             },
             description: {
               type: 'string',
+            },
+            examples: {
+              type: 'array',
+              description:
+                'Example phrases or situations for this tag. A supplied array replaces\nthe examples; an empty array clears them. On update, omitting this\nfield preserves examples for the same tag id. New tags default to an\nempty array. Create and update responses include the saved examples.\n',
+              items: {
+                type: 'string',
+              },
             },
           },
         },
@@ -831,7 +847,7 @@ export const CLI_OPERATIONS = [
         aliases: ['started-after', 'started_after'],
         type: 'string',
         description:
-          'Include episodes that started at or after this RFC 3339 timestamp.',
+          'Include episodes that started at or after this timestamp. Accepts an RFC 3339 datetime with offset (e.g. `2026-11-01T00:00:00Z`) or a calendar date (`YYYY-MM-DD`, interpreted as `00:00:00.000Z`).',
       },
       {
         name: 'started_before',
@@ -840,7 +856,7 @@ export const CLI_OPERATIONS = [
         aliases: ['started-before', 'started_before'],
         type: 'string',
         description:
-          'Include episodes that started before this RFC 3339 timestamp.',
+          'Include episodes that started before this timestamp. Accepts an RFC 3339 datetime with offset (e.g. `2026-11-30T23:59:59Z`) or a calendar date (`YYYY-MM-DD`, interpreted as `23:59:59.999Z`).',
       },
       {
         name: 'lane',
@@ -3501,6 +3517,8 @@ export const CLI_OPERATIONS = [
         required: false,
         aliases: ['created-after', 'created_after'],
         type: 'string',
+        description:
+          'Filter to guides created at or after this timestamp. Accepts an RFC 3339 datetime with offset (e.g. `2026-11-01T00:00:00Z`) or a calendar date (`YYYY-MM-DD`, interpreted as `00:00:00.000Z`).',
       },
       {
         name: 'created_before',
@@ -3508,6 +3526,8 @@ export const CLI_OPERATIONS = [
         required: false,
         aliases: ['created-before', 'created_before'],
         type: 'string',
+        description:
+          'Filter to guides created at or before this timestamp. Accepts an RFC 3339 datetime with offset (e.g. `2026-11-30T23:59:59Z`) or a calendar date (`YYYY-MM-DD`, interpreted as `23:59:59.999Z`).',
       },
       {
         name: 'created_by',
@@ -3602,7 +3622,8 @@ export const CLI_OPERATIONS = [
           required: ['variant'],
           properties: {
             id: {
-              type: 'string',
+              type: ['string', 'integer'],
+              description: 'Numeric ids are accepted and stored as strings.',
             },
             variant: {
               type: 'string',
@@ -3639,7 +3660,9 @@ export const CLI_OPERATIONS = [
                   "Step payload on create/update. `id` is optional — omit for new steps; include\nwhen updating an existing step row. A negative `id` is a step added to a\npublished guide or survey's draft that has not been published yet.\n",
                 properties: {
                   id: {
-                    type: 'string',
+                    type: ['string', 'integer'],
+                    description:
+                      'Numeric ids are accepted and stored as strings.',
                   },
                   title: {
                     type: 'string',
@@ -3649,7 +3672,7 @@ export const CLI_OPERATIONS = [
                   },
                   form_factor: {
                     description:
-                      "Step layout. `type` selects it. Every form factor also accepts\n`zIndexOverride` (number or null) and `textAnimation` (`typewriter`).\nModal, popover, pin, tooltip, and card accept the step layout keys\n`layout`, `mediaPosition`, `contentAlignment`, `titleAlignment`, and\n`footerLayout`; banner and checklist accept a narrower set. Tooltips and cards can't be snoozed.\n",
+                      "Step layout. `type` selects it. Every form factor also accepts\n`zIndexOverride` (number or null) and `textAnimation` (`typewriter`).\nModal, popover, pin, tooltip, and card accept the step layout keys\n`layout`, `mediaPosition`, `contentAlignment`, `titleAlignment`, and\n`footerLayout`; banner and checklist accept a narrower set. Tooltips and cards can't be snoozed.\n\nOn mobile platforms (`ios`, `android`, `react-native`, `flutter`):\n`footerLayout` must be `stacked`; modals are always centered, so omit\n`position` or send `center`; card `position` can't be `prepend` or\n`append`; banners can't be `sticky` or use `placement: overlay`; tooltips\nneed `showOn: click`; and `anchorSelector`, `zIndexOverride`, and the pin\nkeys `openOnHover`, `advanceTrigger`, and `disableAutoAdvanceOnClick`\naren't supported.\n",
                     oneOf: [
                       {
                         type: 'object',
@@ -4599,7 +4622,7 @@ export const CLI_OPERATIONS = [
                                 type: {
                                   type: 'string',
                                   description:
-                                    '`nps` is a 0–10 scale and takes `options: 10`.',
+                                    '`nps` is a 0–10 scale and takes `options: 10`; `11` is accepted and stored as `10`.',
                                   enum: ['stars', 'numbers', 'emojis', 'nps'],
                                 },
                                 options: {
@@ -5118,7 +5141,7 @@ export const CLI_OPERATIONS = [
                                             type: {
                                               type: 'string',
                                               description:
-                                                '`nps` is a 0–10 scale and takes `options: 10`.',
+                                                '`nps` is a 0–10 scale and takes `options: 10`; `11` is accepted and stored as `10`.',
                                               enum: [
                                                 'stars',
                                                 'numbers',
@@ -5386,7 +5409,7 @@ export const CLI_OPERATIONS = [
         name: 'guide_id',
         in: 'path',
         required: true,
-        aliases: ['guide', 'guide-id', 'guide_id'],
+        aliases: ['guide', 'guide-id', 'id', 'guide_id'],
         type: 'string',
         description: 'Guide (tour nudge) identifier.',
       },
@@ -5432,7 +5455,7 @@ export const CLI_OPERATIONS = [
         name: 'guide_id',
         in: 'path',
         required: true,
-        aliases: ['guide', 'guide-id', 'guide_id'],
+        aliases: ['guide', 'guide-id', 'id', 'guide_id'],
         type: 'string',
         description: 'Guide (tour nudge) identifier.',
       },
@@ -5465,7 +5488,7 @@ export const CLI_OPERATIONS = [
     requiredScopes: ['guides:write'],
     summary: 'Update guide',
     description:
-      'Updates metadata, targeting, and content variants. For published guides,\nchanges apply to a draft until publish in the UI. `latest_version` is\nrequired and must match the current draft, otherwise the update returns\n`409`. The check runs before the write rather than atomically with it, so it\nreduces but does not fully prevent lost updates from concurrent writers.\nPublish, schedule, and test instrumentation are not\navailable via API in v1. Status fields on the response are derived read-only.\nWhen `variants` is sent, it must list every existing variant by `id` with\nits unchanged `variant` key; steps within a variant can be added, edited,\nreordered, or removed. `tags` is not writable in v1 and returns `400`.\n\nTo add, change, or clear translations, send\n`variants: [{"id": "<variant id>", "translations": {...}}]`. Entries\nthat carry only `id` and `translations` may name a subset of the variants\nand need no `variant` key. `translations` maps locale to translation key to\ntext. Take the keys and their default-locale text from\n`translation_status.sources` on a `GET` with\n`include_translations=true&include_unpublished_changes=true`. Translations\nmerge into what is stored: keys you leave out keep their text, `null`\nclears a key, and `null` for a locale clears every key in it. Only steps\nand blocks that already exist can be translated, so add new content\nfirst, then translate it in a later request. The default locale is edited\nthrough the guide content, not `translations`. When the request sends\ntranslations, the response includes `localization`, `translations`, and\n`translation_status`. Translations return `400` when localization is\ndisabled in the project settings or the locale isn\'t one of the\nproject\'s locales.\n',
+      'Updates metadata, targeting, and content variants. For published guides,\nchanges apply to a draft until publish in the UI. `latest_version` is\nrequired and must match the current draft, otherwise the update returns\n`409`. The check runs before the write rather than atomically with it, so it\nreduces but does not fully prevent lost updates from concurrent writers.\nPublish and schedule are not available via API in v1. Status fields on the\nresponse are derived read-only.\n\nTo test an unpublished guide on your site, send\n`flag_config: {"test_instrumentation": true, "testers": [{"variant_key": "<variant>", "values": ["<user or device id>"]}]}`.\nTest mode then shows the guide only to those testers. Send\n`{"test_instrumentation": false}` to turn it off. `status` reads `testing`\nwhile test mode is on.\nWhen `variants` is sent, it must list every existing variant by `id` with\nits unchanged `variant` key; steps within a variant can be added, edited,\nreordered, or removed. `tags` is not writable in v1 and returns `400`.\n\nTo add, change, or clear translations, send\n`variants: [{"id": "<variant id>", "translations": {...}}]`. Entries\nthat carry only `id` and `translations` may name a subset of the variants\nand need no `variant` key. `translations` maps locale to translation key to\ntext. Take the keys and their default-locale text from\n`translation_status.sources` on a `GET` with\n`include_translations=true&include_unpublished_changes=true`. Translations\nmerge into what is stored: keys you leave out keep their text, `null`\nclears a key, and `null` for a locale clears every key in it. Only steps\nand blocks that already exist can be translated, so add new content\nfirst, then translate it in a later request. The default locale is edited\nthrough the guide content, not `translations`. When the request sends\ntranslations, the response includes `localization`, `translations`, and\n`translation_status`. Translations return `400` when localization is\ndisabled in the project settings or the locale isn\'t one of the\nproject\'s locales.\n\nSet `theme_id` to apply a theme.\n',
     successStatus: 200,
     parameters: [
       {
@@ -5481,7 +5504,7 @@ export const CLI_OPERATIONS = [
         name: 'guide_id',
         in: 'path',
         required: true,
-        aliases: ['guide', 'guide-id', 'guide_id'],
+        aliases: ['guide', 'guide-id', 'id', 'guide_id'],
         type: 'string',
         description: 'Guide (tour nudge) identifier.',
       },
@@ -6187,6 +6210,7 @@ export const CLI_OPERATIONS = [
         aliases: ['snoozable'],
         type: 'boolean',
         nullable: false,
+        description: 'Not supported on mobile platforms.',
       },
       {
         name: 'snoozable_on_all_steps',
@@ -6250,6 +6274,15 @@ export const CLI_OPERATIONS = [
         description: '`numeric` shows "1/3"; `verbose` shows "Step 1 of 3".',
       },
       {
+        name: 'theme_id',
+        required: false,
+        aliases: ['theme-id', 'theme_id'],
+        type: 'string',
+        nullable: true,
+        description:
+          "Theme to apply, from themes list (set on update only). It must\nbe a guides and surveys theme for the same platform, and not\nanother guide or survey's custom styling. `null` uses the\nplatform's default theme. Replacing custom styling discards it.\nReturns `403 operation_not_enabled` when theme writes aren't\nenabled for the project.\n",
+      },
+      {
         name: 'tags',
         required: false,
         aliases: ['tags'],
@@ -6271,7 +6304,8 @@ export const CLI_OPERATIONS = [
             'Variant payload on update. `id` names an existing variant. `variant` may be\nomitted; when sent it must equal the stored key. An entry that carries only\n`id` and `translations` is translation-only: a list made of\ntranslation-only entries may name a subset of the variants. Any other\nfield on any entry makes it a content update, which must list every\nvariant.\n',
           properties: {
             id: {
-              type: 'string',
+              type: ['string', 'integer'],
+              description: 'Numeric ids are accepted and stored as strings.',
             },
             variant: {
               type: 'string',
@@ -6308,7 +6342,9 @@ export const CLI_OPERATIONS = [
                   "Step payload on create/update. `id` is optional — omit for new steps; include\nwhen updating an existing step row. A negative `id` is a step added to a\npublished guide or survey's draft that has not been published yet.\n",
                 properties: {
                   id: {
-                    type: 'string',
+                    type: ['string', 'integer'],
+                    description:
+                      'Numeric ids are accepted and stored as strings.',
                   },
                   title: {
                     type: 'string',
@@ -6318,7 +6354,7 @@ export const CLI_OPERATIONS = [
                   },
                   form_factor: {
                     description:
-                      "Step layout. `type` selects it. Every form factor also accepts\n`zIndexOverride` (number or null) and `textAnimation` (`typewriter`).\nModal, popover, pin, tooltip, and card accept the step layout keys\n`layout`, `mediaPosition`, `contentAlignment`, `titleAlignment`, and\n`footerLayout`; banner and checklist accept a narrower set. Tooltips and cards can't be snoozed.\n",
+                      "Step layout. `type` selects it. Every form factor also accepts\n`zIndexOverride` (number or null) and `textAnimation` (`typewriter`).\nModal, popover, pin, tooltip, and card accept the step layout keys\n`layout`, `mediaPosition`, `contentAlignment`, `titleAlignment`, and\n`footerLayout`; banner and checklist accept a narrower set. Tooltips and cards can't be snoozed.\n\nOn mobile platforms (`ios`, `android`, `react-native`, `flutter`):\n`footerLayout` must be `stacked`; modals are always centered, so omit\n`position` or send `center`; card `position` can't be `prepend` or\n`append`; banners can't be `sticky` or use `placement: overlay`; tooltips\nneed `showOn: click`; and `anchorSelector`, `zIndexOverride`, and the pin\nkeys `openOnHover`, `advanceTrigger`, and `disableAutoAdvanceOnClick`\naren't supported.\n",
                     oneOf: [
                       {
                         type: 'object',
@@ -7268,7 +7304,7 @@ export const CLI_OPERATIONS = [
                                 type: {
                                   type: 'string',
                                   description:
-                                    '`nps` is a 0–10 scale and takes `options: 10`.',
+                                    '`nps` is a 0–10 scale and takes `options: 10`; `11` is accepted and stored as `10`.',
                                   enum: ['stars', 'numbers', 'emojis', 'nps'],
                                 },
                                 options: {
@@ -7787,7 +7823,7 @@ export const CLI_OPERATIONS = [
                                             type: {
                                               type: 'string',
                                               description:
-                                                '`nps` is a 0–10 scale and takes `options: 10`.',
+                                                '`nps` is a 0–10 scale and takes `options: 10`; `11` is accepted and stored as `10`.',
                                               enum: [
                                                 'stars',
                                                 'numbers',
@@ -8035,6 +8071,15 @@ export const CLI_OPERATIONS = [
         },
       },
       {
+        name: 'flag_config',
+        required: false,
+        aliases: ['flag-config', 'flag_config'],
+        type: 'object',
+        nullable: false,
+        description:
+          'Test mode settings, the same ones as the Testing section in Amplitude.\nAccepted only while the guide or survey is unpublished and has no\nschedule, and not for experiments. Returns `400` otherwise. Requires\npermission to edit published guides or surveys. Send one or both fields.\n',
+      },
+      {
         name: 'latest_version',
         required: true,
         aliases: ['latest-version', 'latest_version'],
@@ -8095,6 +8140,8 @@ export const CLI_OPERATIONS = [
         required: false,
         aliases: ['created-after', 'created_after'],
         type: 'string',
+        description:
+          'Filter to surveys created at or after this timestamp. Accepts an RFC 3339 datetime with offset (e.g. `2026-11-01T00:00:00Z`) or a calendar date (`YYYY-MM-DD`, interpreted as `00:00:00.000Z`).',
       },
       {
         name: 'created_before',
@@ -8102,6 +8149,8 @@ export const CLI_OPERATIONS = [
         required: false,
         aliases: ['created-before', 'created_before'],
         type: 'string',
+        description:
+          'Filter to surveys created at or before this timestamp. Accepts an RFC 3339 datetime with offset (e.g. `2026-11-30T23:59:59Z`) or a calendar date (`YYYY-MM-DD`, interpreted as `23:59:59.999Z`).',
       },
       {
         name: 'created_by',
@@ -8196,7 +8245,8 @@ export const CLI_OPERATIONS = [
           required: ['variant'],
           properties: {
             id: {
-              type: 'string',
+              type: ['string', 'integer'],
+              description: 'Numeric ids are accepted and stored as strings.',
             },
             variant: {
               type: 'string',
@@ -8233,7 +8283,9 @@ export const CLI_OPERATIONS = [
                   "Step payload on create/update. `id` is optional — omit for new steps; include\nwhen updating an existing step row. A negative `id` is a step added to a\npublished guide or survey's draft that has not been published yet.\n",
                 properties: {
                   id: {
-                    type: 'string',
+                    type: ['string', 'integer'],
+                    description:
+                      'Numeric ids are accepted and stored as strings.',
                   },
                   title: {
                     type: 'string',
@@ -8243,7 +8295,7 @@ export const CLI_OPERATIONS = [
                   },
                   form_factor: {
                     description:
-                      "Step layout. `type` selects it. Every form factor also accepts\n`zIndexOverride` (number or null) and `textAnimation` (`typewriter`).\nModal, popover, pin, tooltip, and card accept the step layout keys\n`layout`, `mediaPosition`, `contentAlignment`, `titleAlignment`, and\n`footerLayout`; banner and checklist accept a narrower set. Tooltips and cards can't be snoozed.\n",
+                      "Step layout. `type` selects it. Every form factor also accepts\n`zIndexOverride` (number or null) and `textAnimation` (`typewriter`).\nModal, popover, pin, tooltip, and card accept the step layout keys\n`layout`, `mediaPosition`, `contentAlignment`, `titleAlignment`, and\n`footerLayout`; banner and checklist accept a narrower set. Tooltips and cards can't be snoozed.\n\nOn mobile platforms (`ios`, `android`, `react-native`, `flutter`):\n`footerLayout` must be `stacked`; modals are always centered, so omit\n`position` or send `center`; card `position` can't be `prepend` or\n`append`; banners can't be `sticky` or use `placement: overlay`; tooltips\nneed `showOn: click`; and `anchorSelector`, `zIndexOverride`, and the pin\nkeys `openOnHover`, `advanceTrigger`, and `disableAutoAdvanceOnClick`\naren't supported.\n",
                     oneOf: [
                       {
                         type: 'object',
@@ -9193,7 +9245,7 @@ export const CLI_OPERATIONS = [
                                 type: {
                                   type: 'string',
                                   description:
-                                    '`nps` is a 0–10 scale and takes `options: 10`.',
+                                    '`nps` is a 0–10 scale and takes `options: 10`; `11` is accepted and stored as `10`.',
                                   enum: ['stars', 'numbers', 'emojis', 'nps'],
                                 },
                                 options: {
@@ -9712,7 +9764,7 @@ export const CLI_OPERATIONS = [
                                             type: {
                                               type: 'string',
                                               description:
-                                                '`nps` is a 0–10 scale and takes `options: 10`.',
+                                                '`nps` is a 0–10 scale and takes `options: 10`; `11` is accepted and stored as `10`.',
                                               enum: [
                                                 'stars',
                                                 'numbers',
@@ -10019,7 +10071,7 @@ export const CLI_OPERATIONS = [
         name: 'survey_id',
         in: 'path',
         required: true,
-        aliases: ['survey', 'survey-id', 'survey_id'],
+        aliases: ['survey', 'survey-id', 'id', 'survey_id'],
         type: 'string',
         description: 'Survey nudge identifier.',
       },
@@ -10050,6 +10102,8 @@ export const CLI_OPERATIONS = [
     path: '/v1/projects/{project_id}/surveys/{survey_id}',
     requiredScopes: ['surveys:read'],
     summary: 'Get survey',
+    description:
+      'Returns the survey configuration, questions, variants, and `key` (not user\nresponses). User submissions are tracked as `[Guides-Surveys] Survey Submitted`\nevents in the project and can be queried via Analytics or AmpSQL by filtering\non `[Guides-Surveys] Key`.\n',
     successStatus: 200,
     parameters: [
       {
@@ -10065,7 +10119,7 @@ export const CLI_OPERATIONS = [
         name: 'survey_id',
         in: 'path',
         required: true,
-        aliases: ['survey', 'survey-id', 'survey_id'],
+        aliases: ['survey', 'survey-id', 'id', 'survey_id'],
         type: 'string',
         description: 'Survey nudge identifier.',
       },
@@ -10098,7 +10152,7 @@ export const CLI_OPERATIONS = [
     requiredScopes: ['surveys:write'],
     summary: 'Update survey',
     description:
-      'Updates metadata, targeting, and content variants. For published surveys,\nchanges apply to a draft until publish in the UI. `latest_version` is\nrequired and must match the current draft, otherwise the update returns\n`409`. The check runs before the write rather than atomically with it, so it\nreduces but does not fully prevent lost updates from concurrent writers.\nPublish, schedule, and test instrumentation are not\navailable via API in v1. Status fields on the response are derived read-only.\nWhen `variants` is sent, it must list every existing variant by `id` with\nits unchanged `variant` key; steps within a variant can be added, edited,\nreordered, or removed. `tags` is not writable in v1 and returns `400`.\n\nTo add, change, or clear translations, send\n`variants: [{"id": "<variant id>", "translations": {...}}]`. Entries\nthat carry only `id` and `translations` may name a subset of the variants\nand need no `variant` key. `translations` maps locale to translation key to\ntext. Take the keys and their default-locale text from\n`translation_status.sources` on a `GET` with\n`include_translations=true&include_unpublished_changes=true`. Translations\nmerge into what is stored: keys you leave out keep their text, `null`\nclears a key, and `null` for a locale clears every key in it. Only steps\nand blocks that already exist can be translated, so add new content\nfirst, then translate it in a later request. The default locale is edited\nthrough the survey content, not `translations`. When the request sends\ntranslations, the response includes `localization`, `translations`, and\n`translation_status`. Translations return `400` when localization is\ndisabled in the project settings or the locale isn\'t one of the\nproject\'s locales.\n',
+      'Updates metadata, targeting, and content variants. For published surveys,\nchanges apply to a draft until publish in the UI. `latest_version` is\nrequired and must match the current draft, otherwise the update returns\n`409`. The check runs before the write rather than atomically with it, so it\nreduces but does not fully prevent lost updates from concurrent writers.\nPublish and schedule are not available via API in v1. Status fields on the\nresponse are derived read-only.\n\nTo test an unpublished survey on your site, send\n`flag_config: {"test_instrumentation": true, "testers": [{"variant_key": "<variant>", "values": ["<user or device id>"]}]}`.\nTest mode then shows the survey only to those testers. Send\n`{"test_instrumentation": false}` to turn it off. `status` reads `testing`\nwhile test mode is on.\nWhen `variants` is sent, it must list every existing variant by `id` with\nits unchanged `variant` key; steps within a variant can be added, edited,\nreordered, or removed. `tags` is not writable in v1 and returns `400`.\n\nTo add, change, or clear translations, send\n`variants: [{"id": "<variant id>", "translations": {...}}]`. Entries\nthat carry only `id` and `translations` may name a subset of the variants\nand need no `variant` key. `translations` maps locale to translation key to\ntext. Take the keys and their default-locale text from\n`translation_status.sources` on a `GET` with\n`include_translations=true&include_unpublished_changes=true`. Translations\nmerge into what is stored: keys you leave out keep their text, `null`\nclears a key, and `null` for a locale clears every key in it. Only steps\nand blocks that already exist can be translated, so add new content\nfirst, then translate it in a later request. The default locale is edited\nthrough the survey content, not `translations`. When the request sends\ntranslations, the response includes `localization`, `translations`, and\n`translation_status`. Translations return `400` when localization is\ndisabled in the project settings or the locale isn\'t one of the\nproject\'s locales.\n\nSet `theme_id` to apply a theme.\n',
     successStatus: 200,
     parameters: [
       {
@@ -10114,7 +10168,7 @@ export const CLI_OPERATIONS = [
         name: 'survey_id',
         in: 'path',
         required: true,
-        aliases: ['survey', 'survey-id', 'survey_id'],
+        aliases: ['survey', 'survey-id', 'id', 'survey_id'],
         type: 'string',
         description: 'Survey nudge identifier.',
       },
@@ -10820,6 +10874,7 @@ export const CLI_OPERATIONS = [
         aliases: ['snoozable'],
         type: 'boolean',
         nullable: false,
+        description: 'Not supported on mobile platforms.',
       },
       {
         name: 'snoozable_on_all_steps',
@@ -10883,6 +10938,15 @@ export const CLI_OPERATIONS = [
         description: '`numeric` shows "1/3"; `verbose` shows "Step 1 of 3".',
       },
       {
+        name: 'theme_id',
+        required: false,
+        aliases: ['theme-id', 'theme_id'],
+        type: 'string',
+        nullable: true,
+        description:
+          "Theme to apply, from themes list (set on update only). It must\nbe a guides and surveys theme for the same platform, and not\nanother guide or survey's custom styling. `null` uses the\nplatform's default theme. Replacing custom styling discards it.\nReturns `403 operation_not_enabled` when theme writes aren't\nenabled for the project.\n",
+      },
+      {
         name: 'tags',
         required: false,
         aliases: ['tags'],
@@ -10904,7 +10968,8 @@ export const CLI_OPERATIONS = [
             'Variant payload on update. `id` names an existing variant. `variant` may be\nomitted; when sent it must equal the stored key. An entry that carries only\n`id` and `translations` is translation-only: a list made of\ntranslation-only entries may name a subset of the variants. Any other\nfield on any entry makes it a content update, which must list every\nvariant.\n',
           properties: {
             id: {
-              type: 'string',
+              type: ['string', 'integer'],
+              description: 'Numeric ids are accepted and stored as strings.',
             },
             variant: {
               type: 'string',
@@ -10941,7 +11006,9 @@ export const CLI_OPERATIONS = [
                   "Step payload on create/update. `id` is optional — omit for new steps; include\nwhen updating an existing step row. A negative `id` is a step added to a\npublished guide or survey's draft that has not been published yet.\n",
                 properties: {
                   id: {
-                    type: 'string',
+                    type: ['string', 'integer'],
+                    description:
+                      'Numeric ids are accepted and stored as strings.',
                   },
                   title: {
                     type: 'string',
@@ -10951,7 +11018,7 @@ export const CLI_OPERATIONS = [
                   },
                   form_factor: {
                     description:
-                      "Step layout. `type` selects it. Every form factor also accepts\n`zIndexOverride` (number or null) and `textAnimation` (`typewriter`).\nModal, popover, pin, tooltip, and card accept the step layout keys\n`layout`, `mediaPosition`, `contentAlignment`, `titleAlignment`, and\n`footerLayout`; banner and checklist accept a narrower set. Tooltips and cards can't be snoozed.\n",
+                      "Step layout. `type` selects it. Every form factor also accepts\n`zIndexOverride` (number or null) and `textAnimation` (`typewriter`).\nModal, popover, pin, tooltip, and card accept the step layout keys\n`layout`, `mediaPosition`, `contentAlignment`, `titleAlignment`, and\n`footerLayout`; banner and checklist accept a narrower set. Tooltips and cards can't be snoozed.\n\nOn mobile platforms (`ios`, `android`, `react-native`, `flutter`):\n`footerLayout` must be `stacked`; modals are always centered, so omit\n`position` or send `center`; card `position` can't be `prepend` or\n`append`; banners can't be `sticky` or use `placement: overlay`; tooltips\nneed `showOn: click`; and `anchorSelector`, `zIndexOverride`, and the pin\nkeys `openOnHover`, `advanceTrigger`, and `disableAutoAdvanceOnClick`\naren't supported.\n",
                     oneOf: [
                       {
                         type: 'object',
@@ -11901,7 +11968,7 @@ export const CLI_OPERATIONS = [
                                 type: {
                                   type: 'string',
                                   description:
-                                    '`nps` is a 0–10 scale and takes `options: 10`.',
+                                    '`nps` is a 0–10 scale and takes `options: 10`; `11` is accepted and stored as `10`.',
                                   enum: ['stars', 'numbers', 'emojis', 'nps'],
                                 },
                                 options: {
@@ -12420,7 +12487,7 @@ export const CLI_OPERATIONS = [
                                             type: {
                                               type: 'string',
                                               description:
-                                                '`nps` is a 0–10 scale and takes `options: 10`.',
+                                                '`nps` is a 0–10 scale and takes `options: 10`; `11` is accepted and stored as `10`.',
                                               enum: [
                                                 'stars',
                                                 'numbers',
@@ -12668,6 +12735,15 @@ export const CLI_OPERATIONS = [
         },
       },
       {
+        name: 'flag_config',
+        required: false,
+        aliases: ['flag-config', 'flag_config'],
+        type: 'object',
+        nullable: false,
+        description:
+          'Test mode settings, the same ones as the Testing section in Amplitude.\nAccepted only while the guide or survey is unpublished and has no\nschedule, and not for experiments. Returns `400` otherwise. Requires\npermission to edit published guides or surveys. Send one or both fields.\n',
+      },
+      {
         name: 'latest_version',
         required: true,
         aliases: ['latest-version', 'latest_version'],
@@ -12827,7 +12903,7 @@ export const CLI_OPERATIONS = [
         name: 'theme_id',
         in: 'path',
         required: true,
-        aliases: ['theme', 'theme-id', 'theme_id'],
+        aliases: ['theme', 'theme-id', 'id', 'theme_id'],
         type: 'string',
         description: 'Guides and surveys theme identifier.',
       },
@@ -12867,7 +12943,7 @@ export const CLI_OPERATIONS = [
         name: 'theme_id',
         in: 'path',
         required: true,
-        aliases: ['theme', 'theme-id', 'theme_id'],
+        aliases: ['theme', 'theme-id', 'id', 'theme_id'],
         type: 'string',
         description: 'Guides and surveys theme identifier.',
       },

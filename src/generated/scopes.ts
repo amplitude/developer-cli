@@ -6,10 +6,8 @@
 export const MCP_BASE_SCOPES = ['mcp:read', 'mcp:write'] as const;
 
 // OIDC meta-scopes the CLI requests at login (beyond resource scopes).
-// `offline_access` issues a refresh token (OIDC-standard offline access);
-// `openid` issues an id_token carrying the stable `auth_time` claim (the
-// anchor a future absolute re-auth cap reads). Values sourced from the
-// centralized OAuth scope catalog (OidcScope).
+// `offline_access` requests a refresh token; `openid` requests an ID token.
+// Values sourced from the centralized OAuth scope catalog (OidcScope).
 export const LOGIN_META_SCOPES = ['offline_access', 'openid'] as const;
 
 // Exact default requested by `amp auth login`. Generated alongside the CLI
