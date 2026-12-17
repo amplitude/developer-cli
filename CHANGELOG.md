@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.1](https://github.com/amplitude/developer-cli/compare/developer-cli-v0.9.0...developer-cli-v0.9.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **deps:** upgrade transitive brace-expansion to 1.1.22 ([#37](https://github.com/amplitude/developer-cli/issues/37)) ([f91920d](https://github.com/amplitude/developer-cli/commit/f91920d6e4db50d292f1fb3e41fe655b1578ed2b))
+* **deps:** upgrade transitive Vite to 8.1.7 ([#35](https://github.com/amplitude/developer-cli/issues/35)) ([d1b178d](https://github.com/amplitude/developer-cli/commit/d1b178dac234ac3153a06eff55a200db4fc78368))
+
 ## [0.9.0](https://github.com/amplitude/developer-cli/compare/developer-cli-v0.8.0...developer-cli-v0.9.0) (2026-12-15)
 
 
